@@ -17,6 +17,9 @@ import {
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+// Coloque aqui o seu número do WhatsApp (55 + DDD + número, apenas dígitos)
+const WHATSAPP_NUMERO = "5583999999999";
+
 const firebaseConfig = {
   apiKey: "AIzaSyCw8KSWMgLOIbQF7Zpm5exa1Y5lRDy9Rhs",
   authDomain: "gerenciamento-de-vendas-3d.firebaseapp.com",
@@ -69,6 +72,14 @@ function safeImageUrl(url) {
   } catch {
     return "";
   }
+}
+
+function buildWhatsAppUrl(produto) {
+  const phone = String(WHATSAPP_NUMERO || "").replace(/\D/g, "");
+  if (!phone) return "";
+  const precoTexto = fmtMoney(produto.precoSugerido || 0);
+  const texto = `Olá! Tenho interesse no item *${produto.nome}* (${precoTexto}) do catálogo da Núcleo 3D.`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(texto)}`;
 }
 
 const PLACEHOLDER_IMG =
@@ -137,6 +148,20 @@ const AUTH_ERRORS = {
   "auth/invalid-api-key": "Configuração do Firebase inválida (apiKey).",
 };
 
+function openLoginScreen() {
+  showError("login-error", "");
+  if ($("app")) $("app").hidden = true;
+  if ($("login-screen")) $("login-screen").hidden = false;
+  $("login-email")?.focus();
+}
+
+function closeLoginScreen() {
+  showError("login-error", "");
+  if ($("login-screen")) $("login-screen").hidden = true;
+  if ($("app")) $("app").hidden = false;
+  switchTab("catalogo");
+}
+
 function setAdminMode(isAdmin) {
   const vitrineBtn = $("vitrine-btn");
   const vitrineAtivo = vitrineBtn?.getAttribute("aria-pressed") === "true";
@@ -155,17 +180,12 @@ function setAdminMode(isAdmin) {
   }
 }
 
-$("open-login-btn")?.addEventListener("click", () => {
-  showError("login-error", "");
-  if ($("app")) $("app").hidden = true;
-  if ($("login-screen")) $("login-screen").hidden = false;
-});
-
-$("back-catalog-btn")?.addEventListener("click", () => {
-  showError("login-error", "");
-  if ($("login-screen")) $("login-screen").hidden = true;
-  if ($("app")) $("app").hidden = false;
-  switchTab("catalogo");
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#open-login-btn")) {
+    openLoginScreen();
+  } else if (e.target.closest("#back-catalog-btn")) {
+    closeLoginScreen();
+  }
 });
 
 $("login-form")?.addEventListener("submit", async (e) => {
@@ -567,6 +587,7 @@ function renderCatalogo() {
       const custoBase = ((p.peso || 0) / 1000) * precoRolo + ((watts || 0) / 1000) * (p.horas || 0) * tarifa;
       const lucroEst = (p.precoSugerido || 0) - custoBase;
       const img = safeImageUrl(p.imagem) || PLACEHOLDER_IMG;
+      const waUrl = buildWhatsAppUrl(p);
       return `
         <article class="product-card">
           <div class="product-media">
@@ -586,8 +607,9 @@ function renderCatalogo() {
             </div>
 
             <div class="product-actions">
-              <button type="button" class="btn btn-primary btn-sm" data-action="sell" data-id="${esc(p.id)}">Vender</button>
-              <button type="button" class="btn btn-danger btn-sm" data-action="delete-product" data-id="${esc(p.id)}">Excluir</button>
+              ${waUrl ? `<a class="btn btn-whatsapp btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Pedir no WhatsApp</a>` : ""}
+              <button type="button" class="btn btn-primary btn-sm admin-product-btn" data-action="sell" data-id="${esc(p.id)}">Vender</button>
+              <button type="button" class="btn btn-danger btn-sm admin-product-btn" data-action="delete-product" data-id="${esc(p.id)}">Excluir</button>
             </div>
           </div>
         </article>`;
