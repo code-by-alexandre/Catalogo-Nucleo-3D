@@ -566,10 +566,10 @@ input:focus, select:focus, textarea:focus {
   flex: 1;
 }
 
-/* Modo Vitrine: esconde cadastro, métricas internas e botões de gestão */
+/* Modo Vitrine: esconde cadastro, métricas internas e ações de gestão */
 body.vitrine #catalog-form-card,
 body.vitrine .metrics,
-body.vitrine .product-actions .btn-danger {
+body.vitrine .product-actions {
   display: none !important;
 }
 
