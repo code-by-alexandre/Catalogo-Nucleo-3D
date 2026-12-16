@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
-  <title>Gestão 3D — Custos, Vendas e Catálogo</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>Núcleo 3D — Catálogo e Gestão</title>
+  <link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
 
@@ -36,11 +36,11 @@
   </main>
 
   <!-- ===================== APLICAÇÃO ===================== -->
-  <div id="app" hidden>
+  <div id="app">
     <header class="app-header">
       <div class="brand">
         <span class="brand-icon" aria-hidden="true">⬢</span>
-        <h1>Gestão 3D</h1>
+        <h1>Núcleo 3D</h1>
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Seções">
@@ -137,7 +137,6 @@
               </label>
             </div>
 
-            <!-- Pré-visualização em tempo real do cálculo -->
             <div class="preview" aria-live="polite">
               <div><span>Filamento</span><strong id="pv-filamento">R$ 0,00</strong></div>
               <div><span>Energia</span><strong id="pv-energia">R$ 0,00</strong></div>
@@ -244,6 +243,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=2"></script>
 </body>
 </html>
