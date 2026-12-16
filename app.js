@@ -137,6 +137,37 @@ const AUTH_ERRORS = {
   "auth/invalid-api-key": "Configuração do Firebase inválida (apiKey).",
 };
 
+function setAdminMode(isAdmin) {
+  const vitrineBtn = $("vitrine-btn");
+  const vitrineAtivo = vitrineBtn?.getAttribute("aria-pressed") === "true";
+  document.body.classList.toggle("vitrine", !isAdmin || vitrineAtivo);
+
+  document.querySelectorAll("[data-admin-only]").forEach((el) => {
+    el.hidden = !isAdmin;
+  });
+
+  if ($("open-login-btn")) $("open-login-btn").hidden = isAdmin;
+  if ($("logout-btn")) $("logout-btn").hidden = !isAdmin;
+  if ($("user-email")) $("user-email").hidden = !isAdmin;
+
+  if (!isAdmin) {
+    switchTab("catalogo");
+  }
+}
+
+$("open-login-btn")?.addEventListener("click", () => {
+  showError("login-error", "");
+  if ($("app")) $("app").hidden = true;
+  if ($("login-screen")) $("login-screen").hidden = false;
+});
+
+$("back-catalog-btn")?.addEventListener("click", () => {
+  showError("login-error", "");
+  if ($("login-screen")) $("login-screen").hidden = true;
+  if ($("app")) $("app").hidden = false;
+  switchTab("catalogo");
+});
+
 $("login-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("login-error", "");
@@ -171,46 +202,14 @@ $("login-form")?.addEventListener("submit", async (e) => {
 
 $("logout-btn")?.addEventListener("click", () => signOut(auth));
 
-onAuthStateChanged(auth, (user) => {
-  state.user = user;
-  if (user) {
-    if ($("login-screen")) $("login-screen").hidden = true;
-    if ($("app")) $("app").hidden = false;
-    if ($("user-email")) $("user-email").textContent = user.email || "";
-    if ($("login-password")) $("login-password").value = "";
-    startListeners(user.uid);
-  } else {
-    stopListeners();
-    state.vendas = [];
-    state.catalogo = [];
-    if ($("app")) $("app").hidden = true;
-    if ($("login-screen")) $("login-screen").hidden = false;
-  }
-});
-
 function toMillis(ts) {
   return ts && typeof ts.toMillis === "function" ? ts.toMillis() : Date.now();
 }
 
-function startListeners(uid) {
-  stopListeners();
-
-  state.unsubVendas = onSnapshot(
-    query(collection(db, COL_VENDAS), where("uid", "==", uid)),
-    (snap) => {
-      state.vendas = snap.docs
-        .map((d) => {
-          const data = d.data({ serverTimestamps: "estimate" });
-          return { id: d.id, ...data, _ms: toMillis(data.createdAt) };
-        })
-        .sort((a, b) => b._ms - a._ms);
-      renderVendas();
-    },
-    (err) => toast(`Erro ao carregar vendas: ${err.code || err.message}`, true)
-  );
-
+function startPublicCatalogListener() {
+  if (state.unsubCatalogo) return;
   state.unsubCatalogo = onSnapshot(
-    query(collection(db, COL_CATALOGO), where("uid", "==", uid)),
+    collection(db, COL_CATALOGO),
     (snap) => {
       state.catalogo = snap.docs
         .map((d) => {
@@ -225,14 +224,57 @@ function startListeners(uid) {
   );
 }
 
-function stopListeners() {
+function startPrivateSalesListener(uid) {
   if (state.unsubVendas) state.unsubVendas();
-  if (state.unsubCatalogo) state.unsubCatalogo();
-  state.unsubVendas = null;
-  state.unsubCatalogo = null;
+  state.unsubVendas = onSnapshot(
+    query(collection(db, COL_VENDAS), where("uid", "==", uid)),
+    (snap) => {
+      state.vendas = snap.docs
+        .map((d) => {
+          const data = d.data({ serverTimestamps: "estimate" });
+          return { id: d.id, ...data, _ms: toMillis(data.createdAt) };
+        })
+        .sort((a, b) => b._ms - a._ms);
+      renderVendas();
+    },
+    (err) => toast(`Erro ao carregar vendas: ${err.code || err.message}`, true)
+  );
 }
 
+function stopPrivateSalesListener() {
+  if (state.unsubVendas) state.unsubVendas();
+  state.unsubVendas = null;
+}
+
+onAuthStateChanged(auth, (user) => {
+  state.user = user;
+  startPublicCatalogListener();
+
+  if ($("login-screen")) $("login-screen").hidden = true;
+  if ($("app")) $("app").hidden = false;
+
+  if (user) {
+    if ($("user-email")) $("user-email").textContent = user.email || "";
+    if ($("login-password")) $("login-password").value = "";
+    setAdminMode(true);
+    switchTab("vendas");
+    startPrivateSalesListener(user.uid);
+  } else {
+    stopPrivateSalesListener();
+    state.vendas = [];
+    if ($("vitrine-btn")) {
+      $("vitrine-btn").setAttribute("aria-pressed", "false");
+      $("vitrine-btn").textContent = "🖼️ Modo Vitrine";
+    }
+    setAdminMode(false);
+  }
+});
+
 function switchTab(name) {
+  if (name === "vendas" && !state.user) {
+    name = "catalogo";
+  }
+
   document.querySelectorAll(".tab").forEach((btn) => {
     const active = btn.dataset.tab === name;
     btn.classList.toggle("active", active);
@@ -441,7 +483,7 @@ function renderVendas() {
             <td class="num">${fmtMoney(v.custoTotal)}</td>
             <td class="num">${fmtMoney(v.precoVenda)}</td>
             <td class="num ${lucroVenda >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroVenda)}</td>
-            <td><button class="btn btn-danger btn-sm" data-action="delete-sale" data-id="${esc(v.id)}">Excluir</button></td>
+            <td><button type="button" class="btn btn-danger btn-sm" data-action="delete-sale" data-id="${esc(v.id)}">Excluir</button></td>
           </tr>`;
       })
       .join("");
@@ -450,7 +492,7 @@ function renderVendas() {
 
 $("sales-body")?.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-action='delete-sale']");
-  if (!btn) return;
+  if (!btn || !state.user) return;
   if (!window.confirm("Excluir este registro de venda? Essa ação não pode ser desfeita.")) return;
   try {
     await deleteDoc(doc(db, COL_VENDAS, btn.dataset.id));
@@ -544,8 +586,8 @@ function renderCatalogo() {
             </div>
 
             <div class="product-actions">
-              <button class="btn btn-primary btn-sm" data-action="sell" data-id="${esc(p.id)}">Vender</button>
-              <button class="btn btn-danger btn-sm" data-action="delete-product" data-id="${esc(p.id)}">Excluir</button>
+              <button type="button" class="btn btn-primary btn-sm" data-action="sell" data-id="${esc(p.id)}">Vender</button>
+              <button type="button" class="btn btn-danger btn-sm" data-action="delete-product" data-id="${esc(p.id)}">Excluir</button>
             </div>
           </div>
         </article>`;
@@ -566,7 +608,7 @@ $("catalog-grid")?.addEventListener(
 
 $("catalog-grid")?.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-action]");
-  if (!btn) return;
+  if (!btn || !state.user) return;
   const produto = state.catalogo.find((p) => p.id === btn.dataset.id);
   if (!produto) return;
 
@@ -589,12 +631,12 @@ $("catalog-grid")?.addEventListener("click", async (e) => {
 });
 
 $("vitrine-btn")?.addEventListener("click", () => {
-  const ativo = document.body.classList.toggle("vitrine");
   const btn = $("vitrine-btn");
-  if (btn) {
-    btn.setAttribute("aria-pressed", String(ativo));
-    btn.textContent = ativo ? "✖ Sair do Modo Vitrine" : "🖼️ Modo Vitrine";
-  }
+  if (!btn) return;
+  const ativo = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", String(ativo));
+  btn.textContent = ativo ? "✖ Sair do Modo Vitrine" : "🖼️ Modo Vitrine";
+  document.body.classList.toggle("vitrine", ativo);
 });
 
 updatePreview();
