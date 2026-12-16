@@ -1,4 +1,13 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyCw8KSWMgLOIbQF7Zpm5exa1Y5lRDy9Rhs",
+  authDomain: "gerenciamento-de-vendas-3d.firebaseapp.com",
+  projectId: "gerenciamento-de-vendas-3d",
+  storageBucket: "gerenciamento-de-vendas-3d.firebasestorage.app",
+  messagingSenderId: "213141621351",
+  appId: "1:213141621351:web:c421198e9447a807aaa2c2",
+  measurementId: "G-Z6YLXH5R9J"
+};
 import {
   getAuth,
   onAuthStateChanged,
