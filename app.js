@@ -1,8 +1,3 @@
-/* =========================================================
-   Gestão 3D — app.js
-   Firebase v10 (SDK modular via CDN) + JavaScript Vanilla
-   ========================================================= */
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
@@ -22,11 +17,6 @@ import {
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-/* ---------------------------------------------------------
-   1. CONFIGURAÇÃO DO FIREBASE
-   Substitua pelos valores do seu projeto:
-   Console Firebase → Configurações do projeto → Seus apps → Config
-   --------------------------------------------------------- */
 const firebaseConfig = {
   apiKey: "SUA_API_KEY",
   authDomain: "SEU_PROJETO.firebaseapp.com",
@@ -43,9 +33,6 @@ const db = getFirestore(app);
 const COL_VENDAS = "vendas_3d";
 const COL_CATALOGO = "catalogo_3d";
 
-/* ---------------------------------------------------------
-   2. UTILITÁRIOS
-   --------------------------------------------------------- */
 const $ = (id) => document.getElementById(id);
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -53,21 +40,18 @@ const fmtMoney = (v) => brl.format(Number.isFinite(v) ? v : 0);
 const fmtPct = (v) =>
   `${(Number.isFinite(v) ? v : 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
-/** Converte o valor de um input em número (aceita vírgula decimal). */
 function readNum(id) {
   const raw = String($(id).value ?? "").trim().replace(",", ".");
   const n = parseFloat(raw);
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Escapa texto para uso seguro em innerHTML. */
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
 }
 
-/** Aceita apenas URLs http(s) para imagens. */
 function safeImageUrl(url) {
   try {
     const u = new URL(String(url || "").trim());
@@ -77,7 +61,6 @@ function safeImageUrl(url) {
   }
 }
 
-/** Imagem de fallback (SVG embutido) para produtos sem foto ou com erro. */
 const PLACEHOLDER_IMG =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
@@ -107,9 +90,6 @@ function showError(id, message) {
   el.hidden = !message;
 }
 
-/* ---------------------------------------------------------
-   3. CÁLCULOS (fórmulas obrigatórias)
-   --------------------------------------------------------- */
 function calcular({ peso, precoRolo, horas, watts, tarifa, extras, taxaPct, precoVenda }) {
   const custoFilamento = (peso / 1000) * precoRolo;
   const custoEnergia = (watts / 1000) * horas * tarifa;
@@ -120,9 +100,6 @@ function calcular({ peso, precoRolo, horas, watts, tarifa, extras, taxaPct, prec
   return { custoFilamento, custoEnergia, custoTaxa, custoTotal, lucro, margem };
 }
 
-/* ---------------------------------------------------------
-   4. ESTADO
-   --------------------------------------------------------- */
 const state = {
   user: null,
   vendas: [],
@@ -131,9 +108,6 @@ const state = {
   unsubCatalogo: null,
 };
 
-/* ---------------------------------------------------------
-   5. AUTENTICAÇÃO
-   --------------------------------------------------------- */
 const AUTH_ERRORS = {
   "auth/invalid-email": "E-mail inválido.",
   "auth/missing-password": "Informe a senha.",
@@ -190,10 +164,6 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
-/* ---------------------------------------------------------
-   6. FIRESTORE — listeners em tempo real (sempre filtrando por uid)
-   A ordenação é feita no cliente, o que dispensa índice composto.
-   --------------------------------------------------------- */
 function toMillis(ts) {
   return ts && typeof ts.toMillis === "function" ? ts.toMillis() : Date.now();
 }
@@ -238,9 +208,6 @@ function stopListeners() {
   state.unsubCatalogo = null;
 }
 
-/* ---------------------------------------------------------
-   7. NAVEGAÇÃO ENTRE ABAS
-   --------------------------------------------------------- */
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach((btn) => {
     const active = btn.dataset.tab === name;
@@ -258,9 +225,6 @@ document.querySelectorAll(".tab").forEach((btn) =>
   btn.addEventListener("click", () => switchTab(btn.dataset.tab))
 );
 
-/* ---------------------------------------------------------
-   8. ABA 1 — DASHBOARD DE VENDAS
-   --------------------------------------------------------- */
 const SALE_DEFAULTS = {
   nome: "", peso: "0", rolo: "110.00", horas: "0",
   watts: "150", tarifa: "0.95", extras: "0.00", taxa: "0", preco: "0",
@@ -281,7 +245,6 @@ function readSaleForm() {
   };
 }
 
-/** Atualiza o painel de pré-visualização do cálculo. */
 function updatePreview() {
   const r = calcular(readSaleForm());
   $("pv-filamento").textContent = fmtMoney(r.custoFilamento);
@@ -299,7 +262,6 @@ $("sale-form").addEventListener("input", () => {
   renderCatalogo(); // custo estimado do catálogo depende de rolo/watts/tarifa
 });
 
-/** Preenche o formulário ao escolher um produto do dropdown. */
 $("sale-product-select").addEventListener("change", (e) => {
   const produto = state.catalogo.find((p) => p.id === e.target.value);
   if (produto) fillSaleFromProduct(produto);
@@ -390,11 +352,9 @@ $("sale-form").addEventListener("submit", async (e) => {
   }
 });
 
-/** Renderiza KPIs e tabela de histórico. */
 function renderVendas() {
   const vendas = state.vendas;
 
-  // ---- KPIs ----
   const faturamento = vendas.reduce((s, v) => s + (v.precoVenda || 0), 0);
   const custo = vendas.reduce((s, v) => s + (v.custoTotal || 0), 0);
   const lucro = faturamento - custo;
@@ -411,8 +371,7 @@ function renderVendas() {
   $("kpi-margem").textContent = fmtPct(margemMedia);
   $("kpi-margem").className = `kpi-value ${margemMedia >= 0 ? "profit-pos" : "profit-neg"}`;
 
-  // ---- Tabela ----
-  $("sales-empty").hidden = vendas.length > 0;
+   $("sales-empty").hidden = vendas.length > 0;
   $("sales-body").innerHTML = vendas
     .map((v) => {
       const lucroVenda = (v.precoVenda || 0) - (v.custoTotal || 0);
@@ -446,11 +405,6 @@ $("sales-body").addEventListener("click", async (e) => {
   }
 });
 
-/* ---------------------------------------------------------
-   9. ABA 2 — CATÁLOGO DE PRODUTOS
-   --------------------------------------------------------- */
-
-/** Cadastra um novo produto no catálogo. */
 $("catalog-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("catalog-error", "");
@@ -494,7 +448,6 @@ $("catalog-form").addEventListener("submit", async (e) => {
   }
 });
 
-/** Renderiza a grade de produtos. O custo base usa rolo/watts/tarifa do formulário de vendas. */
 function renderCatalogo() {
   const grid = $("catalog-grid");
   $("catalog-empty").hidden = state.catalogo.length > 0;
@@ -570,7 +523,6 @@ $("catalog-grid").addEventListener("click", async (e) => {
   }
 });
 
-/** Modo Vitrine: oculta cadastro e métricas internas (via classe no <body>). */
 $("vitrine-btn").addEventListener("click", () => {
   const ativo = document.body.classList.toggle("vitrine");
   const btn = $("vitrine-btn");
@@ -578,7 +530,4 @@ $("vitrine-btn").addEventListener("click", () => {
   btn.textContent = ativo ? "✖ Sair do Modo Vitrine" : "🖼️ Modo Vitrine";
 });
 
-/* ---------------------------------------------------------
-   10. INICIALIZAÇÃO
-   --------------------------------------------------------- */
 updatePreview();
