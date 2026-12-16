@@ -16,7 +16,7 @@
         <span class="brand-icon" aria-hidden="true">⬢</span>
         <h1>Gestão 3D</h1>
       </div>
-      <p class="muted center">Acesse com seu e-mail e senha para continuar.</p>
+      <p class="muted center">Acesse com seu e-mail e senha de administrador.</p>
 
       <label class="field">
         <span>E-mail</span>
@@ -31,6 +31,7 @@
       <p id="login-error" class="form-error" role="alert" hidden></p>
 
       <button type="submit" id="login-btn" class="btn btn-primary btn-block">Entrar</button>
+      <button type="button" id="back-catalog-btn" class="btn btn-ghost btn-block">← Voltar ao catálogo</button>
     </form>
   </main>
 
@@ -43,20 +44,21 @@
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Seções">
-        <button type="button" class="tab active" role="tab" data-tab="vendas" aria-selected="true">📊 Vendas &amp; Custos</button>
-        <button type="button" class="tab" role="tab" data-tab="catalogo" aria-selected="false">🧩 Catálogo</button>
+        <button type="button" class="tab" role="tab" data-tab="vendas" data-admin-only aria-selected="false" hidden>📊 Vendas &amp; Custos</button>
+        <button type="button" class="tab active" role="tab" data-tab="catalogo" aria-selected="true">🧩 Catálogo</button>
       </nav>
 
       <div class="user-box">
-        <span id="user-email" class="muted user-email"></span>
-        <button type="button" id="logout-btn" class="btn btn-ghost">Sair</button>
+        <span id="user-email" class="muted user-email" hidden></span>
+        <button type="button" id="open-login-btn" class="btn btn-primary btn-sm">Entrar (Admin)</button>
+        <button type="button" id="logout-btn" class="btn btn-ghost" hidden>Sair</button>
       </div>
     </header>
 
     <main class="container">
 
-      <!-- ---------- ABA 1: VENDAS & CUSTOS ---------- -->
-      <section id="tab-vendas" class="tab-panel active" role="tabpanel">
+      <!-- ---------- ABA 1: VENDAS & CUSTOS (ADMIN) ---------- -->
+      <section id="tab-vendas" class="tab-panel" role="tabpanel" data-admin-only hidden>
 
         <div class="kpi-grid">
           <article class="kpi">
@@ -179,14 +181,14 @@
       </section>
 
       <!-- ---------- ABA 2: CATÁLOGO ---------- -->
-      <section id="tab-catalogo" class="tab-panel" role="tabpanel" hidden>
+      <section id="tab-catalogo" class="tab-panel active" role="tabpanel">
 
         <div class="section-head">
           <h2>Catálogo de Produtos</h2>
-          <button type="button" id="vitrine-btn" class="btn btn-secondary" aria-pressed="false">🖼️ Modo Vitrine</button>
+          <button type="button" id="vitrine-btn" class="btn btn-secondary" data-admin-only aria-pressed="false" hidden>🖼️ Modo Vitrine</button>
         </div>
 
-        <div id="catalog-form-card" class="card">
+        <div id="catalog-form-card" class="card" data-admin-only hidden>
           <h3>Novo produto</h3>
           <form id="catalog-form" novalidate>
             <div class="form-grid">
