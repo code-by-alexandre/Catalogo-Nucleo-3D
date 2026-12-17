@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
   <title>Núcleo 3D — Catálogo e Gestão</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
 
@@ -14,7 +14,7 @@
     <form id="login-form" class="login-card" novalidate>
       <div class="brand brand-lg">
         <span class="brand-icon" aria-hidden="true">⬢</span>
-        <h1>Gestão 3D</h1>
+        <h1>Núcleo 3D</h1>
       </div>
       <p class="muted center">Acesse com seu e-mail e senha de administrador.</p>
 
@@ -44,7 +44,7 @@
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Seções">
-        <button type="button" class="tab" role="tab" data-tab="vendas" data-admin-only aria-selected="false" hidden>📊 Vendas &amp; Custos</button>
+        <button type="button" class="tab" role="tab" data-tab="vendas" data-admin-only aria-selected="false" hidden>📊 Vendas</button>
         <button type="button" class="tab active" role="tab" data-tab="catalogo" aria-selected="true">🧩 Catálogo</button>
       </nav>
 
@@ -57,7 +57,7 @@
 
     <main class="container">
 
-      <!-- ---------- ABA 1: VENDAS & CUSTOS (ADMIN) ---------- -->
+      <!-- ---------- ABA 1: VENDAS (ADMIN) ---------- -->
       <section id="tab-vendas" class="tab-panel" role="tabpanel" data-admin-only hidden>
 
         <div class="kpi-grid">
@@ -66,7 +66,7 @@
             <strong class="kpi-value" id="kpi-faturamento">R$ 0,00</strong>
           </article>
           <article class="kpi">
-            <span class="kpi-label">Custo Total de Produção</span>
+            <span class="kpi-label">Custo Total (Itens Vendidos)</span>
             <strong class="kpi-value" id="kpi-custo">R$ 0,00</strong>
           </article>
           <article class="kpi">
@@ -80,70 +80,43 @@
         </div>
 
         <div class="card">
-          <h2>Registrar Impressão / Venda</h2>
+          <h2>Registrar Venda</h2>
 
           <form id="sale-form" novalidate>
-            <label class="field">
-              <span>Produto do catálogo (opcional)</span>
-              <select id="sale-product-select">
-                <option value="">— Digitar manualmente —</option>
-              </select>
-            </label>
-
             <div class="form-grid">
               <label class="field span-2">
-                <span>Nome do produto</span>
-                <input type="text" id="sale-nome" placeholder="Ex: Vaso Geométrico" required />
+                <span>Produto do catálogo</span>
+                <select id="sale-product-select" required>
+                  <option value="">— Selecione um produto —</option>
+                </select>
               </label>
 
               <label class="field">
-                <span>Peso fatiado (g)</span>
-                <input type="number" id="sale-peso" min="0" step="any" value="0" required />
+                <span>Estoque disponível</span>
+                <input type="text" id="sale-estoque-info" value="—" readonly class="readonly-input" />
+              </label>
+
+              <label class="field span-2">
+                <span>Nome do cliente</span>
+                <input type="text" id="sale-cliente" placeholder="Ex: João Silva" required />
               </label>
 
               <label class="field">
-                <span>Valor do rolo de 1 kg (R$)</span>
-                <input type="number" id="sale-rolo" min="0" step="any" value="110.00" required />
+                <span>Quantidade vendida</span>
+                <input type="number" id="sale-qtd" min="1" step="1" value="1" required />
               </label>
 
               <label class="field">
-                <span>Tempo de impressão (horas)</span>
-                <input type="number" id="sale-horas" min="0" step="any" value="0" required />
-              </label>
-
-              <label class="field">
-                <span>Consumo da impressora (W)</span>
-                <input type="number" id="sale-watts" min="0" step="any" value="150" required />
-              </label>
-
-              <label class="field">
-                <span>Tarifa de energia (R$/kWh)</span>
-                <input type="number" id="sale-tarifa" min="0" step="any" value="0.95" required />
-              </label>
-
-              <label class="field">
-                <span>Custos extras fixos (R$)</span>
-                <input type="number" id="sale-extras" min="0" step="any" value="0.00" />
-              </label>
-
-              <label class="field">
-                <span>Taxa marketplace / maquininha (%)</span>
-                <input type="number" id="sale-taxa" min="0" max="100" step="any" value="0" />
-              </label>
-
-              <label class="field">
-                <span>Preço de venda cobrado (R$)</span>
+                <span>Preço unitário (R$)</span>
                 <input type="number" id="sale-preco" min="0" step="any" value="0" required />
               </label>
             </div>
 
-            <div class="preview" aria-live="polite">
-              <div><span>Filamento</span><strong id="pv-filamento">R$ 0,00</strong></div>
-              <div><span>Energia</span><strong id="pv-energia">R$ 0,00</strong></div>
-              <div><span>Taxa</span><strong id="pv-taxa">R$ 0,00</strong></div>
-              <div><span>Custo total</span><strong id="pv-custo">R$ 0,00</strong></div>
-              <div><span>Lucro líquido</span><strong id="pv-lucro">R$ 0,00</strong></div>
-              <div><span>Margem</span><strong id="pv-margem">0,0%</strong></div>
+            <div class="preview preview-4" aria-live="polite">
+              <div><span>Total da venda</span><strong id="pv-venda-total">R$ 0,00</strong></div>
+              <div><span>Custo total</span><strong id="pv-venda-custo">R$ 0,00</strong></div>
+              <div><span>Lucro líquido</span><strong id="pv-venda-lucro">R$ 0,00</strong></div>
+              <div><span>Estoque após venda</span><strong id="pv-venda-estoque">—</strong></div>
             </div>
 
             <p id="sale-error" class="form-error" role="alert" hidden></p>
@@ -156,18 +129,17 @@
         </div>
 
         <div class="card">
-          <h2>Histórico</h2>
+          <h2>Histórico de Vendas</h2>
           <div class="table-wrap">
             <table class="table">
               <thead>
                 <tr>
                   <th>Data</th>
+                  <th>Cliente</th>
                   <th>Produto</th>
-                  <th class="num">Filamento</th>
-                  <th class="num">Energia</th>
-                  <th class="num">Extras/Taxas</th>
+                  <th class="num">Qtd</th>
                   <th class="num">Custo total</th>
-                  <th class="num">Venda</th>
+                  <th class="num">Total venda</th>
                   <th class="num">Lucro líquido</th>
                   <th></th>
                 </tr>
@@ -188,7 +160,7 @@
         </div>
 
         <div id="catalog-form-card" class="card" data-admin-only hidden>
-          <h3>Novo produto</h3>
+          <h3>Novo produto (Dados, Custos e Estoque)</h3>
           <form id="catalog-form" novalidate>
             <div class="form-grid">
               <label class="field span-2">
@@ -202,13 +174,43 @@
               </label>
 
               <label class="field">
-                <span>Peso padrão (g)</span>
+                <span>Estoque produzido (un.)</span>
+                <input type="number" id="cat-estoque" min="0" step="1" value="1" required />
+              </label>
+
+              <label class="field">
+                <span>Peso fatiado (g)</span>
                 <input type="number" id="cat-peso" min="0" step="any" value="0" required />
               </label>
 
               <label class="field">
-                <span>Tempo padrão (horas)</span>
+                <span>Valor do rolo 1 kg (R$)</span>
+                <input type="number" id="cat-rolo" min="0" step="any" value="110.00" required />
+              </label>
+
+              <label class="field">
+                <span>Tempo de impressão (h)</span>
                 <input type="number" id="cat-horas" min="0" step="any" value="0" required />
+              </label>
+
+              <label class="field">
+                <span>Consumo da impressora (W)</span>
+                <input type="number" id="cat-watts" min="0" step="any" value="150" required />
+              </label>
+
+              <label class="field">
+                <span>Tarifa de energia (R$/kWh)</span>
+                <input type="number" id="cat-tarifa" min="0" step="any" value="0.95" required />
+              </label>
+
+              <label class="field">
+                <span>Custos extras fixos (R$)</span>
+                <input type="number" id="cat-extras" min="0" step="any" value="0.00" />
+              </label>
+
+              <label class="field">
+                <span>Taxa marketplace / maquininha (%)</span>
+                <input type="number" id="cat-taxa" min="0" max="100" step="any" value="0" />
               </label>
 
               <label class="field">
@@ -227,10 +229,20 @@
               </label>
             </div>
 
+            <div class="preview" aria-live="polite">
+              <div><span>Filamento</span><strong id="pv-filamento">R$ 0,00</strong></div>
+              <div><span>Energia</span><strong id="pv-energia">R$ 0,00</strong></div>
+              <div><span>Taxa</span><strong id="pv-taxa">R$ 0,00</strong></div>
+              <div><span>Custo unit.</span><strong id="pv-custo">R$ 0,00</strong></div>
+              <div><span>Lucro unit.</span><strong id="pv-lucro">R$ 0,00</strong></div>
+              <div><span>Margem</span><strong id="pv-margem">0,0%</strong></div>
+            </div>
+
             <p id="catalog-error" class="form-error" role="alert" hidden></p>
 
             <div class="actions">
               <button type="submit" class="btn btn-primary">Salvar no catálogo</button>
+              <button type="button" id="catalog-reset" class="btn btn-ghost">Limpar</button>
             </div>
           </form>
         </div>
@@ -243,6 +255,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>
