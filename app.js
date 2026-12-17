@@ -14,11 +14,12 @@ import {
   query,
   where,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Coloque aqui o seu número do WhatsApp (55 + DDD + número, apenas dígitos)
-const WHATSAPP_NUMERO = "5583993182508";
+const WHATSAPP_NUMERO = "5583999999999";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCw8KSWMgLOIbQF7Zpm5exa1Y5lRDy9Rhs",
@@ -52,6 +53,11 @@ function readNum(id) {
   if (!el) return 0;
   const raw = String(el.value ?? "").trim().replace(",", ".");
   const n = parseFloat(raw);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function readInt(id) {
+  const n = Math.floor(readNum(id));
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -115,7 +121,16 @@ function showError(id, message) {
   el.hidden = !message;
 }
 
-function calcular({ peso, precoRolo, horas, watts, tarifa, extras, taxaPct, precoVenda }) {
+function calcularCustosUnitario({
+  peso = 0,
+  precoRolo = 0,
+  horas = 0,
+  watts = 0,
+  tarifa = 0,
+  extras = 0,
+  taxaPct = 0,
+  precoVenda = 0,
+}) {
   const custoFilamento = (peso / 1000) * precoRolo;
   const custoEnergia = (watts / 1000) * horas * tarifa;
   const custoTaxa = precoVenda * (taxaPct / 100);
@@ -239,6 +254,7 @@ function startPublicCatalogListener() {
         .sort((a, b) => b._ms - a._ms);
       renderCatalogo();
       renderProductSelect();
+      updateSalePreview();
     },
     (err) => toast(`Erro ao carregar catálogo: ${err.code || err.message}`, true)
   );
@@ -311,34 +327,40 @@ document.querySelectorAll(".tab").forEach((btn) =>
   btn.addEventListener("click", () => switchTab(btn.dataset.tab))
 );
 
-const SALE_DEFAULTS = {
-  nome: "",
-  peso: "0",
-  rolo: "110.00",
-  horas: "0",
-  watts: "150",
-  tarifa: "0.95",
-  extras: "0.00",
-  taxa: "0",
-  preco: "0",
-};
-
-function readSaleForm() {
+/* =========================================================
+   CATÁLOGO: CADASTRO COM CUSTOS E ESTOQUE (ADMIN)
+   ========================================================= */
+function readCatalogForm() {
   return {
-    nome: $("sale-nome")?.value.trim() || "",
-    peso: readNum("sale-peso"),
-    precoRolo: readNum("sale-rolo"),
-    horas: readNum("sale-horas"),
-    watts: readNum("sale-watts"),
-    tarifa: readNum("sale-tarifa"),
-    extras: readNum("sale-extras"),
-    taxaPct: readNum("sale-taxa"),
-    precoVenda: readNum("sale-preco"),
+    nome: $("cat-nome")?.value.trim() || "",
+    material: $("cat-material")?.value.trim() || "",
+    estoque: readInt("cat-estoque"),
+    peso: readNum("cat-peso"),
+    precoRolo: readNum("cat-rolo"),
+    horas: readNum("cat-horas"),
+    watts: readNum("cat-watts"),
+    tarifa: readNum("cat-tarifa"),
+    extras: readNum("cat-extras"),
+    taxaPct: readNum("cat-taxa"),
+    precoSugerido: readNum("cat-preco"),
+    imagem: $("cat-imagem")?.value.trim() || "",
+    descricao: $("cat-descricao")?.value.trim() || "",
   };
 }
 
-function updatePreview() {
-  const r = calcular(readSaleForm());
+function updateCatalogPreview() {
+  const f = readCatalogForm();
+  const r = calcularCustosUnitario({
+    peso: f.peso,
+    precoRolo: f.precoRolo,
+    horas: f.horas,
+    watts: f.watts,
+    tarifa: f.tarifa,
+    extras: f.extras,
+    taxaPct: f.taxaPct,
+    precoVenda: f.precoSugerido,
+  });
+
   if ($("pv-filamento")) $("pv-filamento").textContent = fmtMoney(r.custoFilamento);
   if ($("pv-energia")) $("pv-energia").textContent = fmtMoney(r.custoEnergia);
   if ($("pv-taxa")) $("pv-taxa").textContent = fmtMoney(r.custoTaxa);
@@ -353,56 +375,283 @@ function updatePreview() {
   }
 }
 
-$("sale-form")?.addEventListener("input", (e) => {
-  updatePreview();
-  if (["sale-rolo", "sale-watts", "sale-tarifa"].includes(e.target?.id)) {
-    renderCatalogo();
+$("catalog-form")?.addEventListener("input", updateCatalogPreview);
+
+$("catalog-reset")?.addEventListener("click", () => {
+  $("catalog-form")?.reset();
+  showError("catalog-error", "");
+  updateCatalogPreview();
+});
+
+$("catalog-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (state.savingCatalogo) return;
+  showError("catalog-error", "");
+
+  const user = auth.currentUser;
+  if (!user) return showError("catalog-error", "Sessão expirada. Faça login novamente.");
+
+  const f = readCatalogForm();
+  if (!f.nome) return showError("catalog-error", "Informe o nome do modelo.");
+  if (!f.material) return showError("catalog-error", "Informe o material/categoria.");
+  if (f.estoque < 0) return showError("catalog-error", "O estoque não pode ser negativo.");
+  if (f.taxaPct < 0 || f.taxaPct > 100) {
+    return showError("catalog-error", "A taxa deve estar entre 0 e 100%.");
+  }
+  if ([f.peso, f.precoRolo, f.horas, f.watts, f.tarifa, f.extras, f.precoSugerido].some((n) => n < 0)) {
+    return showError("catalog-error", "Os valores não podem ser negativos.");
+  }
+  if (f.imagem && !safeImageUrl(f.imagem)) {
+    return showError("catalog-error", "A URL da imagem deve começar com http:// ou https://.");
+  }
+
+  const r = calcularCustosUnitario({
+    peso: f.peso,
+    precoRolo: f.precoRolo,
+    horas: f.horas,
+    watts: f.watts,
+    tarifa: f.tarifa,
+    extras: f.extras,
+    taxaPct: f.taxaPct,
+    precoVenda: f.precoSugerido,
+  });
+
+  const btn = e.submitter || e.target.querySelector("button[type=submit]");
+  state.savingCatalogo = true;
+  if (btn) btn.disabled = true;
+
+  try {
+    await addDoc(collection(db, COL_CATALOGO), {
+      uid: user.uid,
+      nome: f.nome,
+      material: f.material,
+      estoque: f.estoque,
+      peso: f.peso,
+      precoRolo: f.precoRolo,
+      horas: f.horas,
+      watts: f.watts,
+      tarifa: f.tarifa,
+      extras: f.extras,
+      taxaPct: f.taxaPct,
+      custoFilamento: r.custoFilamento,
+      custoEnergia: r.custoEnergia,
+      custoTaxa: r.custoTaxa,
+      custoTotal: r.custoTotal,
+      precoSugerido: f.precoSugerido,
+      imagem: safeImageUrl(f.imagem),
+      descricao: f.descricao,
+      createdAt: serverTimestamp(),
+    });
+    e.target.reset();
+    updateCatalogPreview();
+    toast("Produto adicionado ao catálogo!");
+  } catch (err) {
+    showError("catalog-error", `Não foi possível salvar: ${err.code || err.message}`);
+  } finally {
+    state.savingCatalogo = false;
+    if (btn) btn.disabled = false;
   }
 });
 
-$("sale-product-select")?.addEventListener("change", (e) => {
-  const produto = state.catalogo.find((p) => p.id === e.target.value);
-  if (produto) fillSaleFromProduct(produto);
-});
+function renderCatalogo() {
+  const grid = $("catalog-grid");
+  if (!grid) return;
+  if ($("catalog-empty")) $("catalog-empty").hidden = state.catalogo.length > 0;
 
-function fillSaleFromProduct(p) {
-  if ($("sale-nome")) $("sale-nome").value = p.nome || "";
-  if ($("sale-peso")) $("sale-peso").value = p.peso ?? 0;
-  if ($("sale-horas")) $("sale-horas").value = p.horas ?? 0;
-  if ($("sale-preco")) $("sale-preco").value = p.precoSugerido ?? 0;
-  if ($("sale-product-select")) $("sale-product-select").value = p.id;
-  updatePreview();
+  grid.innerHTML = state.catalogo
+    .map((p) => {
+      const estoque = Number.isFinite(Number(p.estoque)) ? Math.max(0, Math.floor(Number(p.estoque))) : 0;
+      const semEstoque = estoque <= 0;
+      const img = safeImageUrl(p.imagem) || PLACEHOLDER_IMG;
+      const waUrl = buildWhatsAppUrl(p);
+
+      // Custo unitário calculado usando os dados salvos no próprio produto
+      const r = calcularCustosUnitario({
+        peso: p.peso || 0,
+        precoRolo: p.precoRolo || 0,
+        horas: p.horas || 0,
+        watts: p.watts || 0,
+        tarifa: p.tarifa || 0,
+        extras: p.extras || 0,
+        taxaPct: p.taxaPct || 0,
+        precoVenda: p.precoSugerido || 0,
+      });
+
+      const custoUnit = Number.isFinite(Number(p.custoTotal)) ? Number(p.custoTotal) : r.custoTotal;
+      const lucroUnit = (p.precoSugerido || 0) - custoUnit;
+
+      return `
+        <article class="product-card">
+          <div class="product-media">
+            <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" />
+            <span class="tag">${esc(p.material || "—")}</span>
+            <span class="stock-badge ${semEstoque ? "out" : ""}">
+              ${semEstoque ? "Esgotado" : `${estoque} un. disponível`}
+            </span>
+          </div>
+          <div class="product-body">
+            <h3 class="product-title">${esc(p.nome)}</h3>
+            <p class="product-desc">${esc(p.descricao || "")}</p>
+            <div class="product-price-row">
+              <div class="product-price">${fmtMoney(p.precoSugerido)}</div>
+              <span class="product-stock-text ${semEstoque ? "out" : ""}">
+                ${semEstoque ? "<strong>Sem estoque</strong>" : `Disponível: <strong>${estoque} un.</strong>`}
+              </span>
+            </div>
+
+            <!-- Visível apenas para Admin (oculto no Modo Vitrine) -->
+            <div class="metrics">
+              <div><span>Peso</span><strong>${(p.peso || 0).toLocaleString("pt-BR")} g</strong></div>
+              <div><span>Tempo</span><strong>${(p.horas || 0).toLocaleString("pt-BR")} h</strong></div>
+              <div><span>Custo unit.</span><strong>${fmtMoney(custoUnit)}</strong></div>
+              <div><span>Lucro unit.</span><strong class="${lucroUnit >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroUnit)}</strong></div>
+            </div>
+
+            <div class="product-actions">
+              ${waUrl && !semEstoque ? `<a class="btn btn-whatsapp btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Pedir no WhatsApp</a>` : ""}
+              <button type="button" class="btn btn-primary btn-sm admin-product-btn" data-action="sell" data-id="${esc(p.id)}" ${semEstoque ? "disabled" : ""}>Vender</button>
+              <button type="button" class="btn btn-danger btn-sm admin-product-btn" data-action="delete-product" data-id="${esc(p.id)}">Excluir</button>
+            </div>
+          </div>
+        </article>`;
+    })
+    .join("");
 }
 
+$("catalog-grid")?.addEventListener(
+  "error",
+  (e) => {
+    const el = e.target;
+    if (el && el.tagName === "IMG" && el.src !== PLACEHOLDER_IMG) {
+      el.src = PLACEHOLDER_IMG;
+    }
+  },
+  true
+);
+
+$("catalog-grid")?.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn || !state.user) return;
+  const produto = state.catalogo.find((p) => p.id === btn.dataset.id);
+  if (!produto) return;
+
+  if (btn.dataset.action === "sell") {
+    fillSaleFromProduct(produto);
+    switchTab("vendas");
+    $("sale-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast(`"${produto.nome}" selecionado para venda.`);
+  }
+
+  if (btn.dataset.action === "delete-product") {
+    if (!window.confirm(`Excluir "${produto.nome}" do catálogo?`)) return;
+    try {
+      await deleteDoc(doc(db, COL_CATALOGO, produto.id));
+      toast("Produto removido do catálogo.");
+    } catch (err) {
+      toast(`Erro ao excluir: ${err.code || err.message}`, true);
+    }
+  }
+});
+
+/* =========================================================
+   VENDAS: REGISTRO SIMPLES COM CLIENTE E BAIXA DE ESTOQUE
+   ========================================================= */
 function renderProductSelect() {
   const select = $("sale-product-select");
   if (!select) return;
   const current = select.value;
   select.innerHTML =
-    `<option value="">— Digitar manualmente —</option>` +
+    `<option value="">— Selecione um produto —</option>` +
     state.catalogo
-      .map(
-        (p) =>
-          `<option value="${esc(p.id)}">${esc(p.nome)} (${esc(p.material || "—")})</option>`
-      )
+      .map((p) => {
+        const estoque = Number.isFinite(Number(p.estoque)) ? Math.max(0, Math.floor(Number(p.estoque))) : 0;
+        const status = estoque > 0 ? `${estoque} un.` : "ESGOTADO";
+        return `<option value="${esc(p.id)}">${esc(p.nome)} — ${status}</option>`;
+      })
       .join("");
   select.value = state.catalogo.some((p) => p.id === current) ? current : "";
 }
 
+function getSelectedProduct() {
+  const id = $("sale-product-select")?.value;
+  return state.catalogo.find((p) => p.id === id) || null;
+}
+
+function fillSaleFromProduct(p) {
+  if ($("sale-product-select")) $("sale-product-select").value = p.id;
+  if ($("sale-preco")) $("sale-preco").value = p.precoSugerido ?? 0;
+  if ($("sale-qtd")) $("sale-qtd").value = 1;
+  updateSalePreview();
+}
+
+function updateSalePreview() {
+  const produto = getSelectedProduct();
+  const qtd = Math.max(0, readInt("sale-qtd"));
+  const precoUnit = readNum("sale-preco");
+
+  if (!produto) {
+    if ($("sale-estoque-info")) $("sale-estoque-info").value = "—";
+    if ($("pv-venda-total")) $("pv-venda-total").textContent = "R$ 0,00";
+    if ($("pv-venda-custo")) $("pv-venda-custo").textContent = "R$ 0,00";
+    if ($("pv-venda-lucro")) {
+      $("pv-venda-lucro").textContent = "R$ 0,00";
+      $("pv-venda-lucro").className = "";
+    }
+    if ($("pv-venda-estoque")) {
+      $("pv-venda-estoque").textContent = "—";
+      $("pv-venda-estoque").className = "";
+    }
+    return;
+  }
+
+  const estoqueAtual = Number.isFinite(Number(produto.estoque))
+    ? Math.max(0, Math.floor(Number(produto.estoque)))
+    : 0;
+  const r = calcularCustosUnitario({
+    peso: produto.peso || 0,
+    precoRolo: produto.precoRolo || 0,
+    horas: produto.horas || 0,
+    watts: produto.watts || 0,
+    tarifa: produto.tarifa || 0,
+    extras: produto.extras || 0,
+    taxaPct: produto.taxaPct || 0,
+    precoVenda: precoUnit,
+  });
+
+  const vendaTotal = precoUnit * qtd;
+  const custoTotal = r.custoTotal * qtd;
+  const lucroTotal = vendaTotal - custoTotal;
+  const estoqueApos = estoqueAtual - qtd;
+
+  if ($("sale-estoque-info")) $("sale-estoque-info").value = `${estoqueAtual} un.`;
+  if ($("pv-venda-total")) $("pv-venda-total").textContent = fmtMoney(vendaTotal);
+  if ($("pv-venda-custo")) $("pv-venda-custo").textContent = fmtMoney(custoTotal);
+  if ($("pv-venda-lucro")) {
+    $("pv-venda-lucro").textContent = fmtMoney(lucroTotal);
+    $("pv-venda-lucro").className = lucroTotal >= 0 ? "profit-pos" : "profit-neg";
+  }
+  if ($("pv-venda-estoque")) {
+    $("pv-venda-estoque").textContent = `${estoqueApos} un.`;
+    $("pv-venda-estoque").className = estoqueApos >= 0 ? "profit-pos" : "profit-neg";
+  }
+}
+
+$("sale-product-select")?.addEventListener("change", () => {
+  const produto = getSelectedProduct();
+  if (produto && $("sale-preco")) {
+    $("sale-preco").value = produto.precoSugerido ?? 0;
+  }
+  updateSalePreview();
+});
+
+$("sale-form")?.addEventListener("input", updateSalePreview);
+
 function resetSaleForm() {
-  if ($("sale-product-select")) $("sale-product-select").value = "";
-  if ($("sale-nome")) $("sale-nome").value = SALE_DEFAULTS.nome;
-  if ($("sale-peso")) $("sale-peso").value = SALE_DEFAULTS.peso;
-  if ($("sale-rolo")) $("sale-rolo").value = SALE_DEFAULTS.rolo;
-  if ($("sale-horas")) $("sale-horas").value = SALE_DEFAULTS.horas;
-  if ($("sale-watts")) $("sale-watts").value = SALE_DEFAULTS.watts;
-  if ($("sale-tarifa")) $("sale-tarifa").value = SALE_DEFAULTS.tarifa;
-  if ($("sale-extras")) $("sale-extras").value = SALE_DEFAULTS.extras;
-  if ($("sale-taxa")) $("sale-taxa").value = SALE_DEFAULTS.taxa;
-  if ($("sale-preco")) $("sale-preco").value = SALE_DEFAULTS.preco;
+  $("sale-form")?.reset();
+  if ($("sale-qtd")) $("sale-qtd").value = 1;
+  if ($("sale-estoque-info")) $("sale-estoque-info").value = "—";
   showError("sale-error", "");
-  updatePreview();
-  renderCatalogo();
+  updateSalePreview();
 }
 
 $("sale-reset")?.addEventListener("click", resetSaleForm);
@@ -415,44 +664,80 @@ $("sale-form")?.addEventListener("submit", async (e) => {
   const user = auth.currentUser;
   if (!user) return showError("sale-error", "Sessão expirada. Faça login novamente.");
 
-  const f = readSaleForm();
-  if (!f.nome) return showError("sale-error", "Informe o nome do produto.");
-  if (f.taxaPct < 0 || f.taxaPct > 100) {
-    return showError("sale-error", "A taxa deve estar entre 0 e 100%.");
-  }
-  if ([f.peso, f.precoRolo, f.horas, f.watts, f.tarifa, f.extras, f.precoVenda].some((n) => n < 0)) {
-    return showError("sale-error", "Os valores não podem ser negativos.");
-  }
+  const produto = getSelectedProduct();
+  const cliente = $("sale-cliente")?.value.trim() || "";
+  const quantidade = readInt("sale-qtd");
+  const precoUnit = readNum("sale-preco");
 
-  const r = calcular(f);
+  if (!produto) return showError("sale-error", "Selecione um produto do catálogo.");
+  if (!cliente) return showError("sale-error", "Informe o nome do cliente.");
+  if (quantidade < 1) return showError("sale-error", "A quantidade deve ser pelo menos 1.");
+  if (precoUnit < 0) return showError("sale-error", "O preço unitário não pode ser negativo.");
+
   const btn = e.submitter || e.target.querySelector("button[type=submit]");
   state.savingVenda = true;
   if (btn) btn.disabled = true;
 
   try {
-    await addDoc(collection(db, COL_VENDAS), {
-      uid: user.uid,
-      produtoId: $("sale-product-select")?.value || null,
-      nome: f.nome,
-      peso: f.peso,
-      precoRolo: f.precoRolo,
-      horas: f.horas,
-      watts: f.watts,
-      tarifa: f.tarifa,
-      extras: f.extras,
-      taxaPct: f.taxaPct,
-      precoVenda: f.precoVenda,
-      custoFilamento: r.custoFilamento,
-      custoEnergia: r.custoEnergia,
-      custoTaxa: r.custoTaxa,
-      custoTotal: r.custoTotal,
-      lucro: r.lucro,
-      createdAt: serverTimestamp(),
+    const productRef = doc(db, COL_CATALOGO, produto.id);
+    const saleRef = doc(collection(db, COL_VENDAS));
+
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(productRef);
+      if (!snap.exists()) {
+        throw new Error("PRODUTO_NAO_ENCONTRADO");
+      }
+
+      const data = snap.data();
+      const estoqueAtual = Number.isFinite(Number(data.estoque))
+        ? Math.max(0, Math.floor(Number(data.estoque)))
+        : 0;
+
+      if (estoqueAtual < quantidade) {
+        throw new Error(`ESTOQUE_INSUFICIENTE:${estoqueAtual}`);
+      }
+
+      const r = calcularCustosUnitario({
+        peso: data.peso || 0,
+        precoRolo: data.precoRolo || 0,
+        horas: data.horas || 0,
+        watts: data.watts || 0,
+        tarifa: data.tarifa || 0,
+        extras: data.extras || 0,
+        taxaPct: data.taxaPct || 0,
+        precoVenda: precoUnit,
+      });
+
+      const totalVenda = precoUnit * quantidade;
+      const custoTotal = r.custoTotal * quantidade;
+      const lucro = totalVenda - custoTotal;
+
+      tx.update(productRef, { estoque: estoqueAtual - quantidade });
+      tx.set(saleRef, {
+        uid: user.uid,
+        produtoId: produto.id,
+        nome: data.nome || produto.nome,
+        cliente,
+        quantidade,
+        precoUnitario: precoUnit,
+        precoVenda: totalVenda,
+        custoTotal,
+        lucro,
+        createdAt: serverTimestamp(),
+      });
     });
-    toast("Venda registrada com sucesso!");
+
+    toast(`Venda registrada! Estoque atualizado.`);
     resetSaleForm();
   } catch (err) {
-    showError("sale-error", `Não foi possível salvar: ${err.code || err.message}`);
+    if (err.message === "PRODUTO_NAO_ENCONTRADO") {
+      showError("sale-error", "Este produto não existe mais no catálogo.");
+    } else if (err.message && err.message.startsWith("ESTOQUE_INSUFICIENTE:")) {
+      const disp = err.message.split(":")[1];
+      showError("sale-error", `Estoque insuficiente. Disponível: ${disp} un.`);
+    } else {
+      showError("sale-error", `Não foi possível registrar a venda: ${err.code || err.message}`);
+    }
   } finally {
     state.savingVenda = false;
     if (btn) btn.disabled = false;
@@ -488,7 +773,7 @@ function renderVendas() {
     $("sales-body").innerHTML = vendas
       .map((v) => {
         const lucroVenda = (v.precoVenda || 0) - (v.custoTotal || 0);
-        const extrasTaxas = (v.extras || 0) + (v.custoTaxa || 0);
+        const qtd = Number.isFinite(Number(v.quantidade)) ? Number(v.quantidade) : 1;
         const data = new Date(v._ms).toLocaleString("pt-BR", {
           dateStyle: "short",
           timeStyle: "short",
@@ -496,10 +781,9 @@ function renderVendas() {
         return `
           <tr>
             <td>${esc(data)}</td>
+            <td class="name">${esc(v.cliente || "—")}</td>
             <td class="name">${esc(v.nome)}</td>
-            <td class="num">${fmtMoney(v.custoFilamento)}</td>
-            <td class="num">${fmtMoney(v.custoEnergia)}</td>
-            <td class="num">${fmtMoney(extrasTaxas)}</td>
+            <td class="num">${qtd}</td>
             <td class="num">${fmtMoney(v.custoTotal)}</td>
             <td class="num">${fmtMoney(v.precoVenda)}</td>
             <td class="num ${lucroVenda >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroVenda)}</td>
@@ -513,142 +797,12 @@ function renderVendas() {
 $("sales-body")?.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-action='delete-sale']");
   if (!btn || !state.user) return;
-  if (!window.confirm("Excluir este registro de venda? Essa ação não pode ser desfeita.")) return;
+  if (!window.confirm("Excluir este registro de venda? (O estoque não será revertido automaticamente.)")) return;
   try {
     await deleteDoc(doc(db, COL_VENDAS, btn.dataset.id));
     toast("Registro excluído.");
   } catch (err) {
     toast(`Erro ao excluir: ${err.code || err.message}`, true);
-  }
-});
-
-$("catalog-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (state.savingCatalogo) return;
-  showError("catalog-error", "");
-
-  const user = auth.currentUser;
-  if (!user) return showError("catalog-error", "Sessão expirada. Faça login novamente.");
-
-  const nome = $("cat-nome")?.value.trim() || "";
-  const material = $("cat-material")?.value.trim() || "";
-  const peso = readNum("cat-peso");
-  const horas = readNum("cat-horas");
-  const precoSugerido = readNum("cat-preco");
-  const imagem = $("cat-imagem")?.value.trim() || "";
-  const descricao = $("cat-descricao")?.value.trim() || "";
-
-  if (!nome) return showError("catalog-error", "Informe o nome do modelo.");
-  if (!material) return showError("catalog-error", "Informe o material/categoria.");
-  if (peso < 0 || horas < 0 || precoSugerido < 0) {
-    return showError("catalog-error", "Os valores não podem ser negativos.");
-  }
-  if (imagem && !safeImageUrl(imagem)) {
-    return showError("catalog-error", "A URL da imagem deve começar com http:// ou https://.");
-  }
-
-  const btn = e.submitter || e.target.querySelector("button[type=submit]");
-  state.savingCatalogo = true;
-  if (btn) btn.disabled = true;
-
-  try {
-    await addDoc(collection(db, COL_CATALOGO), {
-      uid: user.uid,
-      nome,
-      material,
-      peso,
-      horas,
-      precoSugerido,
-      imagem: safeImageUrl(imagem),
-      descricao,
-      createdAt: serverTimestamp(),
-    });
-    e.target.reset();
-    toast("Produto adicionado ao catálogo!");
-  } catch (err) {
-    showError("catalog-error", `Não foi possível salvar: ${err.code || err.message}`);
-  } finally {
-    state.savingCatalogo = false;
-    if (btn) btn.disabled = false;
-  }
-});
-
-function renderCatalogo() {
-  const grid = $("catalog-grid");
-  if (!grid) return;
-  if ($("catalog-empty")) $("catalog-empty").hidden = state.catalogo.length > 0;
-
-  const precoRolo = readNum("sale-rolo");
-  const watts = readNum("sale-watts");
-  const tarifa = readNum("sale-tarifa");
-
-  grid.innerHTML = state.catalogo
-    .map((p) => {
-      const custoBase = ((p.peso || 0) / 1000) * precoRolo + ((watts || 0) / 1000) * (p.horas || 0) * tarifa;
-      const lucroEst = (p.precoSugerido || 0) - custoBase;
-      const img = safeImageUrl(p.imagem) || PLACEHOLDER_IMG;
-      const waUrl = buildWhatsAppUrl(p);
-      return `
-        <article class="product-card">
-          <div class="product-media">
-            <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" />
-            <span class="tag">${esc(p.material || "—")}</span>
-          </div>
-          <div class="product-body">
-            <h3 class="product-title">${esc(p.nome)}</h3>
-            <p class="product-desc">${esc(p.descricao || "")}</p>
-            <div class="product-price">${fmtMoney(p.precoSugerido)}</div>
-
-            <div class="metrics">
-              <div><span>Peso</span><strong>${(p.peso || 0).toLocaleString("pt-BR")} g</strong></div>
-              <div><span>Tempo</span><strong>${(p.horas || 0).toLocaleString("pt-BR")} h</strong></div>
-              <div><span>Custo base est.</span><strong>${fmtMoney(custoBase)}</strong></div>
-              <div><span>Lucro est.</span><strong class="${lucroEst >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroEst)}</strong></div>
-            </div>
-
-            <div class="product-actions">
-              ${waUrl ? `<a class="btn btn-whatsapp btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Pedir no WhatsApp</a>` : ""}
-              <button type="button" class="btn btn-primary btn-sm admin-product-btn" data-action="sell" data-id="${esc(p.id)}">Vender</button>
-              <button type="button" class="btn btn-danger btn-sm admin-product-btn" data-action="delete-product" data-id="${esc(p.id)}">Excluir</button>
-            </div>
-          </div>
-        </article>`;
-    })
-    .join("");
-}
-
-$("catalog-grid")?.addEventListener(
-  "error",
-  (e) => {
-    const el = e.target;
-    if (el && el.tagName === "IMG" && el.src !== PLACEHOLDER_IMG) {
-      el.src = PLACEHOLDER_IMG;
-    }
-  },
-  true
-);
-
-$("catalog-grid")?.addEventListener("click", async (e) => {
-  const btn = e.target.closest("[data-action]");
-  if (!btn || !state.user) return;
-  const produto = state.catalogo.find((p) => p.id === btn.dataset.id);
-  if (!produto) return;
-
-  if (btn.dataset.action === "sell") {
-    fillSaleFromProduct(produto);
-    switchTab("vendas");
-    $("sale-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    toast(`"${produto.nome}" carregado no formulário de venda.`);
-  }
-
-  if (btn.dataset.action === "delete-product") {
-    if (!window.confirm(`Excluir "${produto.nome}" do catálogo?`)) return;
-    try {
-      await deleteDoc(doc(db, COL_CATALOGO, produto.id));
-      toast("Produto removido do catálogo.");
-    } catch (err) {
-      toast(`Erro ao excluir: ${err.code || err.message}`, true);
-    }
   }
 });
 
@@ -661,4 +815,5 @@ $("vitrine-btn")?.addEventListener("click", () => {
   document.body.classList.toggle("vitrine", ativo);
 });
 
-updatePreview();
+updateCatalogPreview();
+updateSalePreview();
