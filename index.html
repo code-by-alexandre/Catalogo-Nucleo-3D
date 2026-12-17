@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
   <title>Núcleo 3D — Catálogo e Gestão</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="icon" type="image/png" href="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
 
@@ -13,7 +14,13 @@
   <main id="login-screen" class="login-screen" hidden>
     <form id="login-form" class="login-card" novalidate>
       <div class="brand brand-lg">
-        <span class="brand-icon" aria-hidden="true">⬢</span>
+        <img
+          src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png"
+          alt="Logomarca Núcleo 3D"
+          class="brand-logo brand-logo-lg"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+        />
+        <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
         <h1>Núcleo 3D</h1>
       </div>
       <p class="muted center">Acesse com seu e-mail e senha de administrador.</p>
@@ -39,7 +46,13 @@
   <div id="app">
     <header class="app-header">
       <div class="brand">
-        <span class="brand-icon" aria-hidden="true">⬢</span>
+        <img
+          src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png"
+          alt="Logomarca Núcleo 3D"
+          class="brand-logo"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+        />
+        <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
         <h1>Núcleo 3D</h1>
       </div>
 
@@ -220,7 +233,7 @@
 
               <label class="field span-3">
                 <span>URL da imagem</span>
-                <input type="url" id="cat-imagem" placeholder="https://…/foto.jpg (opcional)" />
+                <input type="url" id="cat-imagem" placeholder="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/Mini%20jose.webp" />
               </label>
 
               <label class="field span-3">
@@ -256,6 +269,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>
