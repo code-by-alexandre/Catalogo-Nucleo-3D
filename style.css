@@ -1,5 +1,5 @@
 /* =========================================================
-   Gestão 3D — Tema escuro moderno e responsivo
+   Núcleo 3D — Tema escuro moderno e responsivo
    ========================================================= */
 
 :root {
@@ -278,6 +278,11 @@ input, select, textarea {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
+.readonly-input {
+  color: var(--muted);
+  cursor: default;
+}
+
 textarea {
   resize: vertical;
 }
@@ -406,6 +411,10 @@ input:focus, select:focus, textarea:focus {
   border-radius: 12px;
 }
 
+.preview-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
 .preview div {
   display: grid;
   gap: 0.15rem;
@@ -431,7 +440,7 @@ input:focus, select:focus, textarea:focus {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
-  min-width: 820px;
+  min-width: 780px;
 }
 
 .table th, .table td {
@@ -460,7 +469,7 @@ input:focus, select:focus, textarea:focus {
 
 .table td.name {
   white-space: normal;
-  min-width: 150px;
+  min-width: 140px;
 }
 
 .profit-pos {
@@ -513,7 +522,7 @@ input:focus, select:focus, textarea:focus {
   position: absolute;
   top: 0.6rem;
   left: 0.6rem;
-  background: rgba(15, 17, 23, 0.8);
+  background: rgba(15, 17, 23, 0.82);
   border: 1px solid var(--border);
   backdrop-filter: blur(6px);
   padding: 0.2rem 0.6rem;
@@ -522,6 +531,26 @@ input:focus, select:focus, textarea:focus {
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--primary-hover);
+}
+
+.stock-badge {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(61, 220, 151, 0.45);
+  background: rgba(15, 17, 23, 0.84);
+  color: var(--success);
+}
+
+.stock-badge.out {
+  border-color: rgba(255, 107, 107, 0.45);
+  color: var(--danger);
 }
 
 .product-body {
@@ -544,10 +573,31 @@ input:focus, select:focus, textarea:focus {
   white-space: pre-line;
 }
 
+.product-price-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .product-price {
   font-size: 1.4rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+.product-stock-text {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.product-stock-text strong {
+  color: var(--text);
+}
+
+.product-stock-text.out strong {
+  color: var(--danger);
 }
 
 .metrics {
@@ -583,7 +633,7 @@ input:focus, select:focus, textarea:focus {
   flex: 1;
 }
 
-/* Modo Vitrine: esconde cadastro, métricas internas e ações de gestão, mantendo o WhatsApp */
+/* Modo Vitrine: esconde cadastro, custos internos e ações de gestão, mantendo o estoque e WhatsApp */
 body.vitrine #catalog-form-card,
 body.vitrine .metrics,
 body.vitrine .admin-product-btn {
@@ -616,6 +666,9 @@ body.vitrine .admin-product-btn {
   }
   .preview {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .preview-4 {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -651,7 +704,8 @@ body.vitrine .admin-product-btn {
   .kpi-value {
     font-size: 1.3rem;
   }
-  .preview {
+  .preview,
+  .preview-4 {
     grid-template-columns: repeat(2, 1fr);
   }
 }
