@@ -90,11 +90,11 @@ h3 {
   gap: 1rem;
 }
 
-/* ---------- Marca ---------- */
+/* ---------- Marca / Logomarca ---------- */
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .brand h1 {
@@ -106,12 +106,27 @@ h3 {
   font-size: 1.5rem;
 }
 
+.brand-logo {
+  height: 36px;
+  width: auto;
+  max-width: 140px;
+  object-fit: contain;
+  border-radius: 6px;
+  display: block;
+}
+
 .brand-lg {
   justify-content: center;
 }
 
 .brand-lg h1 {
   font-size: 1.6rem;
+}
+
+.brand-logo-lg {
+  height: 64px;
+  max-width: 220px;
+  border-radius: 10px;
 }
 
 /* ---------- Cabeçalho ---------- */
