@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
   <title>Núcleo 3D — Catálogo e Gestão</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
 
@@ -160,7 +160,7 @@
         </div>
 
         <div id="catalog-form-card" class="card" data-admin-only hidden>
-          <h3>Novo produto (Dados, Custos e Estoque)</h3>
+          <h3 id="catalog-form-title">Novo produto (Dados, Custos e Estoque)</h3>
           <form id="catalog-form" novalidate>
             <div class="form-grid">
               <label class="field span-2">
@@ -241,7 +241,8 @@
             <p id="catalog-error" class="form-error" role="alert" hidden></p>
 
             <div class="actions">
-              <button type="submit" class="btn btn-primary">Salvar no catálogo</button>
+              <button type="submit" id="catalog-submit-btn" class="btn btn-primary">Salvar no catálogo</button>
+              <button type="button" id="catalog-cancel-edit" class="btn btn-ghost" hidden>Cancelar edição</button>
               <button type="button" id="catalog-reset" class="btn btn-ghost">Limpar</button>
             </div>
           </form>
@@ -255,6 +256,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>
