@@ -19,7 +19,6 @@ import {
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// Coloque aqui o seu número do WhatsApp (55 + DDD + número, apenas dígitos)
 const WHATSAPP_NUMERO = "5583999999999";
 
 const firebaseConfig = {
@@ -92,7 +91,7 @@ function safeImageUrl(url) {
 function buildWhatsAppUrl(produto) {
   const phone = String(WHATSAPP_NUMERO || "").replace(/\D/g, "");
   if (!phone) return "";
-  const precoTexto = fmtMoney(produto.precoSugerido || 0);
+  const precoTexto = fmtMoney(Number(produto.precoSugerido) || 0);
   const texto = `Olá! Tenho interesse no item *${produto.nome}* (${precoTexto}) do catálogo da Núcleo 3D.`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(texto)}`;
 }
@@ -118,10 +117,16 @@ function toast(message, isError = false) {
   el.classList.toggle("error", isError);
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.hidden = true;
-  }, 3500);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
 }
+
+window.addEventListener("error", (e) => {
+  if (e?.message) toast(`Erro na página: ${e.message}`, true);
+});
+window.addEventListener("unhandledrejection", (e) => {
+  const msg = e?.reason?.code || e?.reason?.message || "Falha inesperada";
+  toast(`Erro: ${msg}`, true);
+});
 
 function showError(id, message) {
   const el = $(id);
@@ -131,14 +136,7 @@ function showError(id, message) {
 }
 
 function calcularCustosUnitario({
-  peso = 0,
-  precoRolo = 0,
-  horas = 0,
-  watts = 0,
-  tarifa = 0,
-  extras = 0,
-  taxaPct = 0,
-  precoVenda = 0,
+  peso = 0, precoRolo = 0, horas = 0, watts = 0, tarifa = 0, extras = 0, taxaPct = 0, precoVenda = 0,
 }) {
   const custoFilamento = (peso / 1000) * precoRolo;
   const custoEnergia = (watts / 1000) * horas * tarifa;
@@ -153,11 +151,7 @@ const state = {
   user: null,
   vendas: [],
   catalogo: [],
-  filters: {
-    query: "",
-    material: "",
-    stock: "all",
-  },
+  filters: { query: "", material: "", stock: "all" },
   unsubVendas: null,
   unsubCatalogo: null,
   savingVenda: false,
@@ -193,8 +187,7 @@ function closeLoginScreen() {
 }
 
 function setAdminMode(isAdmin) {
-  const vitrineBtn = $("vitrine-btn");
-  const vitrineAtivo = vitrineBtn?.getAttribute("aria-pressed") === "true";
+  const vitrineAtivo = $("vitrine-btn")?.getAttribute("aria-pressed") === "true";
   document.body.classList.toggle("vitrine", !isAdmin || vitrineAtivo);
 
   document.querySelectorAll("[data-admin-only]").forEach((el) => {
@@ -226,23 +219,14 @@ $("login-form")?.addEventListener("submit", async (e) => {
   }
 
   const btn = $("login-btn");
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Entrando…";
-  }
+  if (btn) { btn.disabled = true; btn.textContent = "Entrando…"; }
 
   try {
     await signInWithEmailAndPassword(auth, email, password);
   } catch (err) {
-    showError(
-      "login-error",
-      AUTH_ERRORS[err.code] || `Erro ao entrar (${err.code || err.message}).`
-    );
+    showError("login-error", AUTH_ERRORS[err.code] || `Erro ao entrar (${err.code || err.message}).`);
   } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "Entrar";
-    }
+    if (btn) { btn.disabled = false; btn.textContent = "Entrar"; }
   }
 });
 
@@ -272,7 +256,6 @@ function startPublicCatalogListener() {
       updateSalePreview();
     },
     (err) => {
-      console.error("Erro no listener do catálogo:", err);
       toast(`Erro ao carregar catálogo: ${err.code || err.message}`, true);
       renderCatalogo();
     }
@@ -292,10 +275,7 @@ function startPrivateSalesListener(uid) {
         .sort((a, b) => b._ms - a._ms);
       renderVendas();
     },
-    (err) => {
-      console.error("Erro no listener de vendas:", err);
-      toast(`Erro ao carregar vendas: ${err.code || err.message}`, true);
-    }
+    (err) => toast(`Erro ao carregar vendas: ${err.code || err.message}`, true)
   );
 }
 
@@ -306,7 +286,6 @@ function stopPrivateSalesListener() {
 
 onAuthStateChanged(auth, (user) => {
   state.user = user;
-
   if ($("login-screen")) $("login-screen").hidden = true;
   if ($("app")) $("app").hidden = false;
 
@@ -328,10 +307,7 @@ onAuthStateChanged(auth, (user) => {
 });
 
 function switchTab(name) {
-  if (name === "vendas" && !state.user) {
-    name = "catalogo";
-  }
-
+  if (name === "vendas" && !state.user) name = "catalogo";
   document.querySelectorAll(".tab").forEach((btn) => {
     const active = btn.dataset.tab === name;
     btn.classList.toggle("active", active);
@@ -348,9 +324,6 @@ document.querySelectorAll(".tab").forEach((btn) =>
   btn.addEventListener("click", () => switchTab(btn.dataset.tab))
 );
 
-/* =========================================================
-   CATÁLOGO: CADASTRO, EDIÇÃO, FILTROS E ESTOQUE (ADMIN)
-   ========================================================= */
 function readCatalogForm() {
   return {
     nome: $("cat-nome")?.value.trim() || "",
@@ -372,14 +345,8 @@ function readCatalogForm() {
 function updateCatalogPreview() {
   const f = readCatalogForm();
   const r = calcularCustosUnitario({
-    peso: f.peso,
-    precoRolo: f.precoRolo,
-    horas: f.horas,
-    watts: f.watts,
-    tarifa: f.tarifa,
-    extras: f.extras,
-    taxaPct: f.taxaPct,
-    precoVenda: f.precoSugerido,
+    peso: f.peso, precoRolo: f.precoRolo, horas: f.horas, watts: f.watts,
+    tarifa: f.tarifa, extras: f.extras, taxaPct: f.taxaPct, precoVenda: f.precoSugerido,
   });
 
   if ($("pv-filamento")) $("pv-filamento").textContent = fmtMoney(r.custoFilamento);
@@ -447,9 +414,7 @@ $("catalog-form")?.addEventListener("submit", async (e) => {
   if (!f.nome) return showError("catalog-error", "Informe o nome do modelo.");
   if (!f.material) return showError("catalog-error", "Informe o material/categoria.");
   if (f.estoque < 0) return showError("catalog-error", "O estoque não pode ser negativo.");
-  if (f.taxaPct < 0 || f.taxaPct > 100) {
-    return showError("catalog-error", "A taxa deve estar entre 0 e 100%.");
-  }
+  if (f.taxaPct < 0 || f.taxaPct > 100) return showError("catalog-error", "A taxa deve estar entre 0 e 100%.");
   if ([f.peso, f.precoRolo, f.horas, f.watts, f.tarifa, f.extras, f.precoSugerido].some((n) => n < 0)) {
     return showError("catalog-error", "Os valores não podem ser negativos.");
   }
@@ -458,33 +423,15 @@ $("catalog-form")?.addEventListener("submit", async (e) => {
   }
 
   const r = calcularCustosUnitario({
-    peso: f.peso,
-    precoRolo: f.precoRolo,
-    horas: f.horas,
-    watts: f.watts,
-    tarifa: f.tarifa,
-    extras: f.extras,
-    taxaPct: f.taxaPct,
-    precoVenda: f.precoSugerido,
+    peso: f.peso, precoRolo: f.precoRolo, horas: f.horas, watts: f.watts,
+    tarifa: f.tarifa, extras: f.extras, taxaPct: f.taxaPct, precoVenda: f.precoSugerido,
   });
 
   const payload = {
-    nome: f.nome,
-    material: f.material,
-    estoque: f.estoque,
-    peso: f.peso,
-    precoRolo: f.precoRolo,
-    horas: f.horas,
-    watts: f.watts,
-    tarifa: f.tarifa,
-    extras: f.extras,
-    taxaPct: f.taxaPct,
-    custoFilamento: r.custoFilamento,
-    custoEnergia: r.custoEnergia,
-    custoTaxa: r.custoTaxa,
-    custoTotal: r.custoTotal,
-    precoSugerido: f.precoSugerido,
-    imagem: safeImageUrl(f.imagem),
+    nome: f.nome, material: f.material, estoque: f.estoque, peso: f.peso, precoRolo: f.precoRolo,
+    horas: f.horas, watts: f.watts, tarifa: f.tarifa, extras: f.extras, taxaPct: f.taxaPct,
+    custoFilamento: r.custoFilamento, custoEnergia: r.custoEnergia, custoTaxa: r.custoTaxa,
+    custoTotal: r.custoTotal, precoSugerido: f.precoSugerido, imagem: safeImageUrl(f.imagem),
     descricao: f.descricao,
   };
 
@@ -494,17 +441,10 @@ $("catalog-form")?.addEventListener("submit", async (e) => {
 
   try {
     if (state.editingProductId) {
-      await updateDoc(doc(db, COL_CATALOGO, state.editingProductId), {
-        ...payload,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(doc(db, COL_CATALOGO, state.editingProductId), { ...payload, updatedAt: serverTimestamp() });
       toast("Produto atualizado com sucesso!");
     } else {
-      await addDoc(collection(db, COL_CATALOGO), {
-        uid: user.uid,
-        ...payload,
-        createdAt: serverTimestamp(),
-      });
+      await addDoc(collection(db, COL_CATALOGO), { uid: user.uid, ...payload, createdAt: serverTimestamp() });
       toast("Produto adicionado ao catálogo!");
     }
     exitEditMode();
@@ -519,22 +459,12 @@ $("catalog-form")?.addEventListener("submit", async (e) => {
 function renderMaterialFilter() {
   const select = $("catalog-material-filter");
   if (!select) return;
-
-  const materiais = Array.from(
-    new Set(
-      state.catalogo
-        .map((p) => String(p.material || "").trim())
-        .filter(Boolean)
-    )
-  ).sort((a, b) => a.localeCompare(b, "pt-BR"));
-
+  const materiais = Array.from(new Set(state.catalogo.map((p) => String(p.material || "").trim()).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
   const current = state.filters.material;
   select.innerHTML =
     `<option value="">Todos os materiais</option>` +
-    materiais
-      .map((m) => `<option value="${esc(m)}">${esc(m)}</option>`)
-      .join("");
-
+    materiais.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
   select.value = materiais.includes(current) ? current : "";
   state.filters.material = select.value;
 }
@@ -545,24 +475,14 @@ function getFilteredCatalog() {
   const stockFilter = state.filters.stock;
 
   return state.catalogo.filter((p) => {
-    const estoque = Number.isFinite(Number(p.estoque))
-      ? Math.max(0, Math.floor(Number(p.estoque)))
-      : 0;
-
+    const estoque = Number.isFinite(Number(p.estoque)) ? Math.max(0, Math.floor(Number(p.estoque))) : 0;
     if (stockFilter === "in-stock" && estoque <= 0) return false;
     if (stockFilter === "out-of-stock" && estoque > 0) return false;
-
-    if (materialFilter && normalizeText(p.material) !== materialFilter) {
-      return false;
-    }
-
+    if (materialFilter && normalizeText(p.material) !== materialFilter) return false;
     if (q) {
-      const haystack = normalizeText(
-        `${p.nome || ""} ${p.material || ""} ${p.descricao || ""}`
-      );
+      const haystack = normalizeText(`${p.nome || ""} ${p.material || ""} ${p.descricao || ""}`);
       if (!haystack.includes(q)) return false;
     }
-
     return true;
   });
 }
@@ -570,14 +490,11 @@ function getFilteredCatalog() {
 function renderCatalogo() {
   const grid = $("catalog-grid");
   if (!grid) return;
-
   const hasCatalogItems = state.catalogo.length > 0;
   const filtered = getFilteredCatalog();
 
   if ($("catalog-empty")) $("catalog-empty").hidden = hasCatalogItems;
-  if ($("catalog-no-results")) {
-    $("catalog-no-results").hidden = !hasCatalogItems || filtered.length > 0;
-  }
+  if ($("catalog-no-results")) $("catalog-no-results").hidden = !hasCatalogItems || filtered.length > 0;
 
   grid.innerHTML = filtered
     .map((p) => {
@@ -587,14 +504,9 @@ function renderCatalogo() {
       const waUrl = buildWhatsAppUrl(p);
 
       const r = calcularCustosUnitario({
-        peso: Number(p.peso) || 0,
-        precoRolo: Number(p.precoRolo) || 0,
-        horas: Number(p.horas) || 0,
-        watts: Number(p.watts) || 0,
-        tarifa: Number(p.tarifa) || 0,
-        extras: Number(p.extras) || 0,
-        taxaPct: Number(p.taxaPct) || 0,
-        precoVenda: Number(p.precoSugerido) || 0,
+        peso: Number(p.peso) || 0, precoRolo: Number(p.precoRolo) || 0, horas: Number(p.horas) || 0,
+        watts: Number(p.watts) || 0, tarifa: Number(p.tarifa) || 0, extras: Number(p.extras) || 0,
+        taxaPct: Number(p.taxaPct) || 0, precoVenda: Number(p.precoSugerido) || 0,
       });
 
       const custoUnit = Number.isFinite(Number(p.custoTotal)) ? Number(p.custoTotal) : r.custoTotal;
@@ -618,14 +530,12 @@ function renderCatalogo() {
                 ${semEstoque ? "<strong>Sem estoque</strong>" : `Disponível: <strong>${estoque} un.</strong>`}
               </span>
             </div>
-
             <div class="metrics">
               <div><span>Peso</span><strong>${(Number(p.peso) || 0).toLocaleString("pt-BR")} g</strong></div>
               <div><span>Tempo</span><strong>${(Number(p.horas) || 0).toLocaleString("pt-BR")} h</strong></div>
               <div><span>Custo unit.</span><strong>${fmtMoney(custoUnit)}</strong></div>
               <div><span>Lucro unit.</span><strong class="${lucroUnit >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroUnit)}</strong></div>
             </div>
-
             <div class="product-actions">
               ${waUrl && !semEstoque ? `<a class="btn btn-whatsapp btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Pedir no WhatsApp</a>` : ""}
               <button type="button" class="btn btn-secondary btn-sm admin-product-btn" data-action="edit-product" data-id="${esc(p.id)}">Editar</button>
@@ -638,41 +548,21 @@ function renderCatalogo() {
     .join("");
 }
 
-$("catalog-search")?.addEventListener("input", (e) => {
-  state.filters.query = e.target.value || "";
-  renderCatalogo();
-});
-
-$("catalog-material-filter")?.addEventListener("change", (e) => {
-  state.filters.material = e.target.value || "";
-  renderCatalogo();
-});
-
-$("catalog-stock-filter")?.addEventListener("change", (e) => {
-  state.filters.stock = e.target.value || "all";
-  renderCatalogo();
-});
-
+$("catalog-search")?.addEventListener("input", (e) => { state.filters.query = e.target.value || ""; renderCatalogo(); });
+$("catalog-material-filter")?.addEventListener("change", (e) => { state.filters.material = e.target.value || ""; renderCatalogo(); });
+$("catalog-stock-filter")?.addEventListener("change", (e) => { state.filters.stock = e.target.value || "all"; renderCatalogo(); });
 $("catalog-clear-filters")?.addEventListener("click", () => {
-  state.filters.query = "";
-  state.filters.material = "";
-  state.filters.stock = "all";
+  state.filters = { query: "", material: "", stock: "all" };
   if ($("catalog-search")) $("catalog-search").value = "";
   if ($("catalog-material-filter")) $("catalog-material-filter").value = "";
   if ($("catalog-stock-filter")) $("catalog-stock-filter").value = "all";
   renderCatalogo();
 });
 
-$("catalog-grid")?.addEventListener(
-  "error",
-  (e) => {
-    const el = e.target;
-    if (el && el.tagName === "IMG" && el.src !== PLACEHOLDER_IMG) {
-      el.src = PLACEHOLDER_IMG;
-    }
-  },
-  true
-);
+$("catalog-grid")?.addEventListener("error", (e) => {
+  const el = e.target;
+  if (el && el.tagName === "IMG" && el.src !== PLACEHOLDER_IMG) el.src = PLACEHOLDER_IMG;
+}, true);
 
 $("catalog-grid")?.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-action]");
@@ -680,23 +570,17 @@ $("catalog-grid")?.addEventListener("click", async (e) => {
   const produto = state.catalogo.find((p) => p.id === btn.dataset.id);
   if (!produto) return;
 
-  if (btn.dataset.action === "edit-product") {
-    startEditProduct(produto);
-  }
-
+  if (btn.dataset.action === "edit-product") startEditProduct(produto);
   if (btn.dataset.action === "sell") {
     fillSaleFromProduct(produto);
     switchTab("vendas");
     $("sale-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
     toast(`"${produto.nome}" selecionado para venda.`);
   }
-
   if (btn.dataset.action === "delete-product") {
     if (!window.confirm(`Excluir "${produto.nome}" do catálogo?`)) return;
     try {
-      if (state.editingProductId === produto.id) {
-        exitEditMode();
-      }
+      if (state.editingProductId === produto.id) exitEditMode();
       await deleteDoc(doc(db, COL_CATALOGO, produto.id));
       toast("Produto removido do catálogo.");
     } catch (err) {
@@ -705,22 +589,16 @@ $("catalog-grid")?.addEventListener("click", async (e) => {
   }
 });
 
-/* =========================================================
-   VENDAS: REGISTRO SIMPLES COM CLIENTE E BAIXA DE ESTOQUE
-   ========================================================= */
 function renderProductSelect() {
   const select = $("sale-product-select");
   if (!select) return;
   const current = select.value;
   select.innerHTML =
     `<option value="">— Selecione um produto —</option>` +
-    state.catalogo
-      .map((p) => {
-        const estoque = Number.isFinite(Number(p.estoque)) ? Math.max(0, Math.floor(Number(p.estoque))) : 0;
-        const status = estoque > 0 ? `${estoque} un.` : "ESGOTADO";
-        return `<option value="${esc(p.id)}">${esc(p.nome)} — ${status}</option>`;
-      })
-      .join("");
+    state.catalogo.map((p) => {
+      const estoque = Number.isFinite(Number(p.estoque)) ? Math.max(0, Math.floor(Number(p.estoque))) : 0;
+      return `<option value="${esc(p.id)}">${esc(p.nome)} — ${estoque > 0 ? `${estoque} un.` : "ESGOTADO"}</option>`;
+    }).join("");
   select.value = state.catalogo.some((p) => p.id === current) ? current : "";
 }
 
@@ -745,29 +623,16 @@ function updateSalePreview() {
     if ($("sale-estoque-info")) $("sale-estoque-info").value = "—";
     if ($("pv-venda-total")) $("pv-venda-total").textContent = "R$ 0,00";
     if ($("pv-venda-custo")) $("pv-venda-custo").textContent = "R$ 0,00";
-    if ($("pv-venda-lucro")) {
-      $("pv-venda-lucro").textContent = "R$ 0,00";
-      $("pv-venda-lucro").className = "";
-    }
-    if ($("pv-venda-estoque")) {
-      $("pv-venda-estoque").textContent = "—";
-      $("pv-venda-estoque").className = "";
-    }
+    if ($("pv-venda-lucro")) { $("pv-venda-lucro").textContent = "R$ 0,00"; $("pv-venda-lucro").className = ""; }
+    if ($("pv-venda-estoque")) { $("pv-venda-estoque").textContent = "—"; $("pv-venda-estoque").className = ""; }
     return;
   }
 
-  const estoqueAtual = Number.isFinite(Number(produto.estoque))
-    ? Math.max(0, Math.floor(Number(produto.estoque)))
-    : 0;
+  const estoqueAtual = Number.isFinite(Number(produto.estoque)) ? Math.max(0, Math.floor(Number(produto.estoque))) : 0;
   const r = calcularCustosUnitario({
-    peso: Number(produto.peso) || 0,
-    precoRolo: Number(produto.precoRolo) || 0,
-    horas: Number(produto.horas) || 0,
-    watts: Number(produto.watts) || 0,
-    tarifa: Number(produto.tarifa) || 0,
-    extras: Number(produto.extras) || 0,
-    taxaPct: Number(produto.taxaPct) || 0,
-    precoVenda: precoUnit,
+    peso: Number(produto.peso) || 0, precoRolo: Number(produto.precoRolo) || 0, horas: Number(produto.horas) || 0,
+    watts: Number(produto.watts) || 0, tarifa: Number(produto.tarifa) || 0, extras: Number(produto.extras) || 0,
+    taxaPct: Number(produto.taxaPct) || 0, precoVenda: precoUnit,
   });
 
   const vendaTotal = precoUnit * qtd;
@@ -790,9 +655,7 @@ function updateSalePreview() {
 
 $("sale-product-select")?.addEventListener("change", () => {
   const produto = getSelectedProduct();
-  if (produto && $("sale-preco")) {
-    $("sale-preco").value = produto.precoSugerido ?? 0;
-  }
+  if (produto && $("sale-preco")) $("sale-preco").value = produto.precoSugerido ?? 0;
   updateSalePreview();
 });
 
@@ -836,28 +699,16 @@ $("sale-form")?.addEventListener("submit", async (e) => {
 
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(productRef);
-      if (!snap.exists()) {
-        throw new Error("PRODUTO_NAO_ENCONTRADO");
-      }
+      if (!snap.exists()) throw new Error("PRODUTO_NAO_ENCONTRADO");
 
       const data = snap.data() || {};
-      const estoqueAtual = Number.isFinite(Number(data.estoque))
-        ? Math.max(0, Math.floor(Number(data.estoque)))
-        : 0;
-
-      if (estoqueAtual < quantidade) {
-        throw new Error(`ESTOQUE_INSUFICIENTE:${estoqueAtual}`);
-      }
+      const estoqueAtual = Number.isFinite(Number(data.estoque)) ? Math.max(0, Math.floor(Number(data.estoque))) : 0;
+      if (estoqueAtual < quantidade) throw new Error(`ESTOQUE_INSUFICIENTE:${estoqueAtual}`);
 
       const r = calcularCustosUnitario({
-        peso: Number(data.peso) || 0,
-        precoRolo: Number(data.precoRolo) || 0,
-        horas: Number(data.horas) || 0,
-        watts: Number(data.watts) || 0,
-        tarifa: Number(data.tarifa) || 0,
-        extras: Number(data.extras) || 0,
-        taxaPct: Number(data.taxaPct) || 0,
-        precoVenda: precoUnit,
+        peso: Number(data.peso) || 0, precoRolo: Number(data.precoRolo) || 0, horas: Number(data.horas) || 0,
+        watts: Number(data.watts) || 0, tarifa: Number(data.tarifa) || 0, extras: Number(data.extras) || 0,
+        taxaPct: Number(data.taxaPct) || 0, precoVenda: precoUnit,
       });
 
       const totalVenda = precoUnit * quantidade;
@@ -866,15 +717,8 @@ $("sale-form")?.addEventListener("submit", async (e) => {
 
       tx.update(productRef, { estoque: estoqueAtual - quantidade });
       tx.set(saleRef, {
-        uid: user.uid,
-        produtoId: produto.id,
-        nome: data.nome || produto.nome,
-        cliente,
-        quantidade,
-        precoUnitario: precoUnit,
-        precoVenda: totalVenda,
-        custoTotal,
-        lucro,
+        uid: user.uid, produtoId: produto.id, nome: data.nome || produto.nome, cliente,
+        quantidade, precoUnitario: precoUnit, precoVenda: totalVenda, custoTotal, lucro,
         createdAt: serverTimestamp(),
       });
     });
@@ -882,14 +726,10 @@ $("sale-form")?.addEventListener("submit", async (e) => {
     toast("Venda registrada! Estoque atualizado.");
     resetSaleForm();
   } catch (err) {
-    if (err.message === "PRODUTO_NAO_ENCONTRADO") {
-      showError("sale-error", "Este produto não existe mais no catálogo.");
-    } else if (err.message && err.message.startsWith("ESTOQUE_INSUFICIENTE:")) {
-      const disp = err.message.split(":")[1];
-      showError("sale-error", `Estoque insuficiente. Disponível: ${disp} un.`);
-    } else {
-      showError("sale-error", `Não foi possível registrar a venda: ${err.code || err.message}`);
-    }
+    if (err.message === "PRODUTO_NAO_ENCONTRADO") showError("sale-error", "Este produto não existe mais no catálogo.");
+    else if (err.message?.startsWith("ESTOQUE_INSUFICIENTE:")) {
+      showError("sale-error", `Estoque insuficiente. Disponível: ${err.message.split(":")[1]} un.`);
+    } else showError("sale-error", `Não foi possível registrar a venda: ${err.code || err.message}`);
   } finally {
     state.savingVenda = false;
     if (btn) btn.disabled = false;
@@ -898,57 +738,37 @@ $("sale-form")?.addEventListener("submit", async (e) => {
 
 function renderVendas() {
   const vendas = state.vendas;
-
   const faturamento = vendas.reduce((s, v) => s + (Number(v.precoVenda) || 0), 0);
   const custo = vendas.reduce((s, v) => s + (Number(v.custoTotal) || 0), 0);
   const lucro = faturamento - custo;
-
   const comPreco = vendas.filter((v) => (Number(v.precoVenda) || 0) > 0);
   const margemMedia = comPreco.length
-    ? comPreco.reduce(
-        (s, v) =>
-          s +
-          (((Number(v.precoVenda) || 0) - (Number(v.custoTotal) || 0)) /
-            (Number(v.precoVenda) || 1)) *
-            100,
-        0
-      ) / comPreco.length
+    ? comPreco.reduce((s, v) => s + (((Number(v.precoVenda) || 0) - (Number(v.custoTotal) || 0)) / (Number(v.precoVenda) || 1)) * 100, 0) / comPreco.length
     : 0;
 
   if ($("kpi-faturamento")) $("kpi-faturamento").textContent = fmtMoney(faturamento);
   if ($("kpi-custo")) $("kpi-custo").textContent = fmtMoney(custo);
-  if ($("kpi-lucro")) {
-    $("kpi-lucro").textContent = fmtMoney(lucro);
-    $("kpi-lucro").className = `kpi-value ${lucro >= 0 ? "profit-pos" : "profit-neg"}`;
-  }
-  if ($("kpi-margem")) {
-    $("kpi-margem").textContent = fmtPct(margemMedia);
-    $("kpi-margem").className = `kpi-value ${margemMedia >= 0 ? "profit-pos" : "profit-neg"}`;
-  }
+  if ($("kpi-lucro")) { $("kpi-lucro").textContent = fmtMoney(lucro); $("kpi-lucro").className = `kpi-value ${lucro >= 0 ? "profit-pos" : "profit-neg"}`; }
+  if ($("kpi-margem")) { $("kpi-margem").textContent = fmtPct(margemMedia); $("kpi-margem").className = `kpi-value ${margemMedia >= 0 ? "profit-pos" : "profit-neg"}`; }
 
   if ($("sales-empty")) $("sales-empty").hidden = vendas.length > 0;
   if ($("sales-body")) {
-    $("sales-body").innerHTML = vendas
-      .map((v) => {
-        const lucroVenda = (Number(v.precoVenda) || 0) - (Number(v.custoTotal) || 0);
-        const qtd = Number.isFinite(Number(v.quantidade)) ? Number(v.quantidade) : 1;
-        const data = new Date(v._ms || Date.now()).toLocaleString("pt-BR", {
-          dateStyle: "short",
-          timeStyle: "short",
-        });
-        return `
-          <tr>
-            <td>${esc(data)}</td>
-            <td class="name">${esc(v.cliente || "—")}</td>
-            <td class="name">${esc(v.nome)}</td>
-            <td class="num">${qtd}</td>
-            <td class="num">${fmtMoney(Number(v.custoTotal) || 0)}</td>
-            <td class="num">${fmtMoney(Number(v.precoVenda) || 0)}</td>
-            <td class="num ${lucroVenda >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroVenda)}</td>
-            <td><button type="button" class="btn btn-danger btn-sm" data-action="delete-sale" data-id="${esc(v.id)}">Excluir</button></td>
-          </tr>`;
-      })
-      .join("");
+    $("sales-body").innerHTML = vendas.map((v) => {
+      const lucroVenda = (Number(v.precoVenda) || 0) - (Number(v.custoTotal) || 0);
+      const qtd = Number.isFinite(Number(v.quantidade)) ? Number(v.quantidade) : 1;
+      const data = new Date(v._ms || Date.now()).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+      return `
+        <tr>
+          <td>${esc(data)}</td>
+          <td class="name">${esc(v.cliente || "—")}</td>
+          <td class="name">${esc(v.nome)}</td>
+          <td class="num">${qtd}</td>
+          <td class="num">${fmtMoney(Number(v.custoTotal) || 0)}</td>
+          <td class="num">${fmtMoney(Number(v.precoVenda) || 0)}</td>
+          <td class="num ${lucroVenda >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroVenda)}</td>
+          <td><button type="button" class="btn btn-danger btn-sm" data-action="delete-sale" data-id="${esc(v.id)}">Excluir</button></td>
+        </tr>`;
+    }).join("");
   }
 }
 
@@ -973,7 +793,6 @@ $("vitrine-btn")?.addEventListener("click", () => {
   document.body.classList.toggle("vitrine", ativo);
 });
 
-// Inicializa o listener público imediatamente (não depende de Auth)
 startPublicCatalogListener();
 updateCatalogPreview();
 updateSalePreview();
