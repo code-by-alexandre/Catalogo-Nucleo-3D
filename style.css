@@ -97,10 +97,6 @@ h3 {
   gap: 0.65rem;
 }
 
-.brand h1 {
-  font-size: 1.2rem;
-}
-
 .brand-icon {
   color: var(--primary);
   font-size: 1.5rem;
@@ -115,17 +111,18 @@ h3 {
   display: block;
 }
 
+.brand-logo-header {
+  height: 44px;
+  max-width: 190px;
+}
+
 .brand-lg {
   justify-content: center;
 }
 
-.brand-lg h1 {
-  font-size: 1.6rem;
-}
-
 .brand-logo-lg {
-  height: 64px;
-  max-width: 220px;
+  height: 72px;
+  max-width: 240px;
   border-radius: 10px;
 }
 
@@ -690,6 +687,10 @@ body.vitrine .admin-product-btn {
 @media (max-width: 680px) {
   .app-header {
     padding: 0.7rem 0.9rem;
+  }
+  .brand-logo-header {
+    height: 36px;
+    max-width: 140px;
   }
   .tabs {
     order: 3;
