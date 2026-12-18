@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f1117" />
   <title>Núcleo 3D — Catálogo e Gestão</title>
   <link rel="icon" type="image/png" href="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png" />
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
 
@@ -15,8 +15,10 @@
     <form id="login-form" class="login-card" novalidate>
       <div class="brand brand-lg">
         <img
+          src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png"
           alt="Núcleo 3D"
           class="brand-logo brand-logo-lg"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
         />
         <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
       </div>
@@ -44,8 +46,10 @@
     <header class="app-header">
       <div class="brand">
         <img
+          src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png"
           alt="Núcleo 3D"
           class="brand-logo brand-logo-header"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
         />
         <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
       </div>
@@ -263,19 +267,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script>
-    const LOGO_URL = "https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png";
-    document.querySelectorAll(".brand-logo").forEach((img) => {
-      img.src = LOGO_URL;
-      img.addEventListener("error", () => {
-        img.hidden = true;
-        const fallback = img.nextElementSibling;
-        if (fallback) fallback.style.display = "inline";
-      });
-    });
-    const fav = document.querySelector('link[rel="icon"]');
-    if (fav) fav.href = LOGO_URL;
-  </script>
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>
