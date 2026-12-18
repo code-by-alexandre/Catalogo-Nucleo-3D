@@ -211,13 +211,8 @@ function setAdminMode(isAdmin) {
   }
 }
 
-document.addEventListener("click", (e) => {
-  if (e.target.closest("#open-login-btn")) {
-    openLoginScreen();
-  } else if (e.target.closest("#back-catalog-btn")) {
-    closeLoginScreen();
-  }
-});
+$("open-login-btn")?.addEventListener("click", openLoginScreen);
+$("back-catalog-btn")?.addEventListener("click", closeLoginScreen);
 
 $("login-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -254,7 +249,10 @@ $("login-form")?.addEventListener("submit", async (e) => {
 $("logout-btn")?.addEventListener("click", () => signOut(auth));
 
 function toMillis(ts) {
-  return ts && typeof ts.toMillis === "function" ? ts.toMillis() : Date.now();
+  if (!ts) return 0;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (typeof ts.seconds === "number") return ts.seconds * 1000;
+  return 0;
 }
 
 function startPublicCatalogListener() {
@@ -264,7 +262,7 @@ function startPublicCatalogListener() {
     (snap) => {
       state.catalogo = snap.docs
         .map((d) => {
-          const data = d.data({ serverTimestamps: "estimate" });
+          const data = d.data() || {};
           return { id: d.id, ...data, _ms: toMillis(data.createdAt) };
         })
         .sort((a, b) => b._ms - a._ms);
@@ -273,7 +271,11 @@ function startPublicCatalogListener() {
       renderProductSelect();
       updateSalePreview();
     },
-    (err) => toast(`Erro ao carregar catálogo: ${err.code || err.message}`, true)
+    (err) => {
+      console.error("Erro no listener do catálogo:", err);
+      toast(`Erro ao carregar catálogo: ${err.code || err.message}`, true);
+      renderCatalogo();
+    }
   );
 }
 
@@ -284,13 +286,16 @@ function startPrivateSalesListener(uid) {
     (snap) => {
       state.vendas = snap.docs
         .map((d) => {
-          const data = d.data({ serverTimestamps: "estimate" });
+          const data = d.data() || {};
           return { id: d.id, ...data, _ms: toMillis(data.createdAt) };
         })
         .sort((a, b) => b._ms - a._ms);
       renderVendas();
     },
-    (err) => toast(`Erro ao carregar vendas: ${err.code || err.message}`, true)
+    (err) => {
+      console.error("Erro no listener de vendas:", err);
+      toast(`Erro ao carregar vendas: ${err.code || err.message}`, true);
+    }
   );
 }
 
@@ -301,7 +306,6 @@ function stopPrivateSalesListener() {
 
 onAuthStateChanged(auth, (user) => {
   state.user = user;
-  startPublicCatalogListener();
 
   if ($("login-screen")) $("login-screen").hidden = true;
   if ($("app")) $("app").hidden = false;
@@ -583,41 +587,41 @@ function renderCatalogo() {
       const waUrl = buildWhatsAppUrl(p);
 
       const r = calcularCustosUnitario({
-        peso: p.peso || 0,
-        precoRolo: p.precoRolo || 0,
-        horas: p.horas || 0,
-        watts: p.watts || 0,
-        tarifa: p.tarifa || 0,
-        extras: p.extras || 0,
-        taxaPct: p.taxaPct || 0,
-        precoVenda: p.precoSugerido || 0,
+        peso: Number(p.peso) || 0,
+        precoRolo: Number(p.precoRolo) || 0,
+        horas: Number(p.horas) || 0,
+        watts: Number(p.watts) || 0,
+        tarifa: Number(p.tarifa) || 0,
+        extras: Number(p.extras) || 0,
+        taxaPct: Number(p.taxaPct) || 0,
+        precoVenda: Number(p.precoSugerido) || 0,
       });
 
       const custoUnit = Number.isFinite(Number(p.custoTotal)) ? Number(p.custoTotal) : r.custoTotal;
-      const lucroUnit = (p.precoSugerido || 0) - custoUnit;
+      const lucroUnit = (Number(p.precoSugerido) || 0) - custoUnit;
 
       return `
         <article class="product-card">
           <div class="product-media">
-            <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" />
+            <img src="${esc(img)}" alt="${esc(p.nome || "Produto")}" loading="lazy" referrerpolicy="no-referrer" />
             <span class="tag">${esc(p.material || "—")}</span>
             <span class="stock-badge ${semEstoque ? "out" : ""}">
               ${semEstoque ? "Esgotado" : `${estoque} un. disponível`}
             </span>
           </div>
           <div class="product-body">
-            <h3 class="product-title">${esc(p.nome)}</h3>
+            <h3 class="product-title">${esc(p.nome || "Sem nome")}</h3>
             <p class="product-desc">${esc(p.descricao || "")}</p>
             <div class="product-price-row">
-              <div class="product-price">${fmtMoney(p.precoSugerido)}</div>
+              <div class="product-price">${fmtMoney(Number(p.precoSugerido) || 0)}</div>
               <span class="product-stock-text ${semEstoque ? "out" : ""}">
                 ${semEstoque ? "<strong>Sem estoque</strong>" : `Disponível: <strong>${estoque} un.</strong>`}
               </span>
             </div>
 
             <div class="metrics">
-              <div><span>Peso</span><strong>${(p.peso || 0).toLocaleString("pt-BR")} g</strong></div>
-              <div><span>Tempo</span><strong>${(p.horas || 0).toLocaleString("pt-BR")} h</strong></div>
+              <div><span>Peso</span><strong>${(Number(p.peso) || 0).toLocaleString("pt-BR")} g</strong></div>
+              <div><span>Tempo</span><strong>${(Number(p.horas) || 0).toLocaleString("pt-BR")} h</strong></div>
               <div><span>Custo unit.</span><strong>${fmtMoney(custoUnit)}</strong></div>
               <div><span>Lucro unit.</span><strong class="${lucroUnit >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroUnit)}</strong></div>
             </div>
@@ -756,13 +760,13 @@ function updateSalePreview() {
     ? Math.max(0, Math.floor(Number(produto.estoque)))
     : 0;
   const r = calcularCustosUnitario({
-    peso: produto.peso || 0,
-    precoRolo: produto.precoRolo || 0,
-    horas: produto.horas || 0,
-    watts: produto.watts || 0,
-    tarifa: produto.tarifa || 0,
-    extras: produto.extras || 0,
-    taxaPct: produto.taxaPct || 0,
+    peso: Number(produto.peso) || 0,
+    precoRolo: Number(produto.precoRolo) || 0,
+    horas: Number(produto.horas) || 0,
+    watts: Number(produto.watts) || 0,
+    tarifa: Number(produto.tarifa) || 0,
+    extras: Number(produto.extras) || 0,
+    taxaPct: Number(produto.taxaPct) || 0,
     precoVenda: precoUnit,
   });
 
@@ -836,7 +840,7 @@ $("sale-form")?.addEventListener("submit", async (e) => {
         throw new Error("PRODUTO_NAO_ENCONTRADO");
       }
 
-      const data = snap.data();
+      const data = snap.data() || {};
       const estoqueAtual = Number.isFinite(Number(data.estoque))
         ? Math.max(0, Math.floor(Number(data.estoque)))
         : 0;
@@ -846,13 +850,13 @@ $("sale-form")?.addEventListener("submit", async (e) => {
       }
 
       const r = calcularCustosUnitario({
-        peso: data.peso || 0,
-        precoRolo: data.precoRolo || 0,
-        horas: data.horas || 0,
-        watts: data.watts || 0,
-        tarifa: data.tarifa || 0,
-        extras: data.extras || 0,
-        taxaPct: data.taxaPct || 0,
+        peso: Number(data.peso) || 0,
+        precoRolo: Number(data.precoRolo) || 0,
+        horas: Number(data.horas) || 0,
+        watts: Number(data.watts) || 0,
+        tarifa: Number(data.tarifa) || 0,
+        extras: Number(data.extras) || 0,
+        taxaPct: Number(data.taxaPct) || 0,
         precoVenda: precoUnit,
       });
 
@@ -895,14 +899,20 @@ $("sale-form")?.addEventListener("submit", async (e) => {
 function renderVendas() {
   const vendas = state.vendas;
 
-  const faturamento = vendas.reduce((s, v) => s + (v.precoVenda || 0), 0);
-  const custo = vendas.reduce((s, v) => s + (v.custoTotal || 0), 0);
+  const faturamento = vendas.reduce((s, v) => s + (Number(v.precoVenda) || 0), 0);
+  const custo = vendas.reduce((s, v) => s + (Number(v.custoTotal) || 0), 0);
   const lucro = faturamento - custo;
 
-  const comPreco = vendas.filter((v) => (v.precoVenda || 0) > 0);
+  const comPreco = vendas.filter((v) => (Number(v.precoVenda) || 0) > 0);
   const margemMedia = comPreco.length
-    ? comPreco.reduce((s, v) => s + ((v.precoVenda - v.custoTotal) / v.precoVenda) * 100, 0) /
-      comPreco.length
+    ? comPreco.reduce(
+        (s, v) =>
+          s +
+          (((Number(v.precoVenda) || 0) - (Number(v.custoTotal) || 0)) /
+            (Number(v.precoVenda) || 1)) *
+            100,
+        0
+      ) / comPreco.length
     : 0;
 
   if ($("kpi-faturamento")) $("kpi-faturamento").textContent = fmtMoney(faturamento);
@@ -920,9 +930,9 @@ function renderVendas() {
   if ($("sales-body")) {
     $("sales-body").innerHTML = vendas
       .map((v) => {
-        const lucroVenda = (v.precoVenda || 0) - (v.custoTotal || 0);
+        const lucroVenda = (Number(v.precoVenda) || 0) - (Number(v.custoTotal) || 0);
         const qtd = Number.isFinite(Number(v.quantidade)) ? Number(v.quantidade) : 1;
-        const data = new Date(v._ms).toLocaleString("pt-BR", {
+        const data = new Date(v._ms || Date.now()).toLocaleString("pt-BR", {
           dateStyle: "short",
           timeStyle: "short",
         });
@@ -932,8 +942,8 @@ function renderVendas() {
             <td class="name">${esc(v.cliente || "—")}</td>
             <td class="name">${esc(v.nome)}</td>
             <td class="num">${qtd}</td>
-            <td class="num">${fmtMoney(v.custoTotal)}</td>
-            <td class="num">${fmtMoney(v.precoVenda)}</td>
+            <td class="num">${fmtMoney(Number(v.custoTotal) || 0)}</td>
+            <td class="num">${fmtMoney(Number(v.precoVenda) || 0)}</td>
             <td class="num ${lucroVenda >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucroVenda)}</td>
             <td><button type="button" class="btn btn-danger btn-sm" data-action="delete-sale" data-id="${esc(v.id)}">Excluir</button></td>
           </tr>`;
@@ -963,5 +973,7 @@ $("vitrine-btn")?.addEventListener("click", () => {
   document.body.classList.toggle("vitrine", ativo);
 });
 
+// Inicializa o listener público imediatamente (não depende de Auth)
+startPublicCatalogListener();
 updateCatalogPreview();
 updateSalePreview();
