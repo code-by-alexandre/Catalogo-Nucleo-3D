@@ -239,6 +239,24 @@ h3 {
   margin: 0;
 }
 
+/* ---------- Barra de pesquisa e filtros do catálogo ---------- */
+.catalog-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(150px, 1fr)) auto;
+  gap: 0.75rem;
+  align-items: end;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+  box-shadow: var(--shadow);
+}
+
+.catalog-clear-btn {
+  height: 41px;
+  white-space: nowrap;
+}
+
 /* ---------- KPIs ---------- */
 .kpi-grid {
   display: grid;
@@ -713,6 +731,19 @@ body.vitrine .admin-product-btn {
   }
 }
 
+@media (max-width: 820px) {
+  .catalog-toolbar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .catalog-search-field {
+    grid-column: 1 / -1;
+  }
+  .catalog-clear-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
 @media (max-width: 680px) {
   .app-header {
     padding: 0.7rem 0.9rem;
@@ -752,6 +783,12 @@ body.vitrine .admin-product-btn {
   .preview,
   .preview-4 {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .catalog-toolbar {
+    grid-template-columns: 1fr;
   }
 }
 
