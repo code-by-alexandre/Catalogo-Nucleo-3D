@@ -20,7 +20,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Coloque aqui o seu número do WhatsApp (55 + DDD + número, apenas dígitos)
-const WHATSAPP_NUMERO = "558393182508";
+const WHATSAPP_NUMERO = "5583999999999";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCw8KSWMgLOIbQF7Zpm5exa1Y5lRDy9Rhs",
