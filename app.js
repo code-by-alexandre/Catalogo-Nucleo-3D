@@ -20,7 +20,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Coloque aqui o seu número do WhatsApp (55 + DDD + número, apenas dígitos)
-const WHATSAPP_NUMERO = "5583993182508";
+const WHATSAPP_NUMERO = "5583999999999";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCw8KSWMgLOIbQF7Zpm5exa1Y5lRDy9Rhs",
@@ -72,6 +72,14 @@ function esc(value) {
   }[c]));
 }
 
+function normalizeText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 function safeImageUrl(url) {
   try {
     const u = new URL(String(url || "").trim());
@@ -93,12 +101,12 @@ const PLACEHOLDER_IMG =
   "data:image/svg+xml;charset=utf-8," +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
-      <rect width="400" height="300" fill="#1e222d"/>
-      <g fill="none" stroke="#6c8cff" stroke-width="6" stroke-linejoin="round" opacity="0.8">
+      <rect width="400" height="300" fill="#eaf0f7"/>
+      <g fill="none" stroke="#143d5e" stroke-width="6" stroke-linejoin="round" opacity="0.85">
         <path d="M200 90 L260 125 L260 185 L200 220 L140 185 L140 125 Z"/>
         <path d="M200 155 L260 125 M200 155 L140 125 M200 155 L200 220"/>
       </g>
-      <text x="200" y="262" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#8b92a5">Sem imagem</text>
+      <text x="200" y="262" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#5a6d82">Sem imagem</text>
     </svg>`
   );
 
@@ -145,6 +153,11 @@ const state = {
   user: null,
   vendas: [],
   catalogo: [],
+  filters: {
+    query: "",
+    material: "",
+    stock: "all",
+  },
   unsubVendas: null,
   unsubCatalogo: null,
   savingVenda: false,
@@ -255,6 +268,7 @@ function startPublicCatalogListener() {
           return { id: d.id, ...data, _ms: toMillis(data.createdAt) };
         })
         .sort((a, b) => b._ms - a._ms);
+      renderMaterialFilter();
       renderCatalogo();
       renderProductSelect();
       updateSalePreview();
@@ -331,7 +345,7 @@ document.querySelectorAll(".tab").forEach((btn) =>
 );
 
 /* =========================================================
-   CATÁLOGO: CADASTRO E EDIÇÃO COM CUSTOS E ESTOQUE (ADMIN)
+   CATÁLOGO: CADASTRO, EDIÇÃO, FILTROS E ESTOQUE (ADMIN)
    ========================================================= */
 function readCatalogForm() {
   return {
@@ -498,12 +512,70 @@ $("catalog-form")?.addEventListener("submit", async (e) => {
   }
 });
 
+function renderMaterialFilter() {
+  const select = $("catalog-material-filter");
+  if (!select) return;
+
+  const materiais = Array.from(
+    new Set(
+      state.catalogo
+        .map((p) => String(p.material || "").trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+  const current = state.filters.material;
+  select.innerHTML =
+    `<option value="">Todos os materiais</option>` +
+    materiais
+      .map((m) => `<option value="${esc(m)}">${esc(m)}</option>`)
+      .join("");
+
+  select.value = materiais.includes(current) ? current : "";
+  state.filters.material = select.value;
+}
+
+function getFilteredCatalog() {
+  const q = normalizeText(state.filters.query);
+  const materialFilter = normalizeText(state.filters.material);
+  const stockFilter = state.filters.stock;
+
+  return state.catalogo.filter((p) => {
+    const estoque = Number.isFinite(Number(p.estoque))
+      ? Math.max(0, Math.floor(Number(p.estoque)))
+      : 0;
+
+    if (stockFilter === "in-stock" && estoque <= 0) return false;
+    if (stockFilter === "out-of-stock" && estoque > 0) return false;
+
+    if (materialFilter && normalizeText(p.material) !== materialFilter) {
+      return false;
+    }
+
+    if (q) {
+      const haystack = normalizeText(
+        `${p.nome || ""} ${p.material || ""} ${p.descricao || ""}`
+      );
+      if (!haystack.includes(q)) return false;
+    }
+
+    return true;
+  });
+}
+
 function renderCatalogo() {
   const grid = $("catalog-grid");
   if (!grid) return;
-  if ($("catalog-empty")) $("catalog-empty").hidden = state.catalogo.length > 0;
 
-  grid.innerHTML = state.catalogo
+  const hasCatalogItems = state.catalogo.length > 0;
+  const filtered = getFilteredCatalog();
+
+  if ($("catalog-empty")) $("catalog-empty").hidden = hasCatalogItems;
+  if ($("catalog-no-results")) {
+    $("catalog-no-results").hidden = !hasCatalogItems || filtered.length > 0;
+  }
+
+  grid.innerHTML = filtered
     .map((p) => {
       const estoque = Number.isFinite(Number(p.estoque)) ? Math.max(0, Math.floor(Number(p.estoque))) : 0;
       const semEstoque = estoque <= 0;
@@ -561,6 +633,31 @@ function renderCatalogo() {
     })
     .join("");
 }
+
+$("catalog-search")?.addEventListener("input", (e) => {
+  state.filters.query = e.target.value || "";
+  renderCatalogo();
+});
+
+$("catalog-material-filter")?.addEventListener("change", (e) => {
+  state.filters.material = e.target.value || "";
+  renderCatalogo();
+});
+
+$("catalog-stock-filter")?.addEventListener("change", (e) => {
+  state.filters.stock = e.target.value || "all";
+  renderCatalogo();
+});
+
+$("catalog-clear-filters")?.addEventListener("click", () => {
+  state.filters.query = "";
+  state.filters.material = "";
+  state.filters.stock = "all";
+  if ($("catalog-search")) $("catalog-search").value = "";
+  if ($("catalog-material-filter")) $("catalog-material-filter").value = "";
+  if ($("catalog-stock-filter")) $("catalog-stock-filter").value = "all";
+  renderCatalogo();
+});
 
 $("catalog-grid")?.addEventListener(
   "error",
