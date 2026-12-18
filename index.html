@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
   <title>Núcleo 3D — Catálogo e Gestão</title>
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/code-by-alexandre/Gest-o-de-vendas-3D/main/WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg" />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="icon" type="image/png" href="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
 
@@ -15,14 +15,12 @@
     <form id="login-form" class="login-card" novalidate>
       <div class="brand brand-lg">
         <img
-          src="https://raw.githubusercontent.com/code-by-alexandre/Gest-o-de-vendas-3D/main/WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg"
-          alt="Logomarca Núcleo 3D"
+          src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png"
+          alt="Núcleo 3D"
           class="brand-logo brand-logo-lg"
           onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
         />
-        <img
-          src="https://raw.githubusercontent.com/code-by-alexandre/Gest-o-de-vendas-3D/main/WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg"
-          alt="Logomarca Núcleo 3D"
+        <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
       </div>
       <p class="muted center">Acesse com seu e-mail e senha de administrador.</p>
 
@@ -49,12 +47,11 @@
       <div class="brand">
         <img
           src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/logo-nucleo3d.png"
-          alt="Logomarca Núcleo 3D"
-          class="brand-logo"
+          alt="Núcleo 3D"
+          class="brand-logo brand-logo-header"
           onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
         />
         <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
-        <h1>Núcleo 3D</h1>
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Seções">
@@ -184,92 +181,4 @@
 
               <label class="field">
                 <span>Material / Categoria</span>
-                <input type="text" id="cat-material" placeholder="PLA, PETG, ABS…" required />
-              </label>
-
-              <label class="field">
-                <span>Estoque produzido (un.)</span>
-                <input type="number" id="cat-estoque" min="0" step="1" value="1" required />
-              </label>
-
-              <label class="field">
-                <span>Peso fatiado (g)</span>
-                <input type="number" id="cat-peso" min="0" step="any" value="0" required />
-              </label>
-
-              <label class="field">
-                <span>Valor do rolo 1 kg (R$)</span>
-                <input type="number" id="cat-rolo" min="0" step="any" value="110.00" required />
-              </label>
-
-              <label class="field">
-                <span>Tempo de impressão (h)</span>
-                <input type="number" id="cat-horas" min="0" step="any" value="0" required />
-              </label>
-
-              <label class="field">
-                <span>Consumo da impressora (W)</span>
-                <input type="number" id="cat-watts" min="0" step="any" value="150" required />
-              </label>
-
-              <label class="field">
-                <span>Tarifa de energia (R$/kWh)</span>
-                <input type="number" id="cat-tarifa" min="0" step="any" value="0.95" required />
-              </label>
-
-              <label class="field">
-                <span>Custos extras fixos (R$)</span>
-                <input type="number" id="cat-extras" min="0" step="any" value="0.00" />
-              </label>
-
-              <label class="field">
-                <span>Taxa marketplace / maquininha (%)</span>
-                <input type="number" id="cat-taxa" min="0" max="100" step="any" value="0" />
-              </label>
-
-              <label class="field">
-                <span>Preço de venda sugerido (R$)</span>
-                <input type="number" id="cat-preco" min="0" step="any" value="0" required />
-              </label>
-
-              <label class="field span-3">
-                <span>URL da imagem</span>
-                <input type="url" id="cat-imagem" placeholder="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/Mini%20jose.webp" />
-              </label>
-
-              <label class="field span-3">
-                <span>Descrição / Dimensões</span>
-                <textarea id="cat-descricao" rows="3" placeholder="Ex: 12 × 8 × 5 cm, acabamento fosco"></textarea>
-              </label>
-            </div>
-
-            <div class="preview" aria-live="polite">
-              <div><span>Filamento</span><strong id="pv-filamento">R$ 0,00</strong></div>
-              <div><span>Energia</span><strong id="pv-energia">R$ 0,00</strong></div>
-              <div><span>Taxa</span><strong id="pv-taxa">R$ 0,00</strong></div>
-              <div><span>Custo unit.</span><strong id="pv-custo">R$ 0,00</strong></div>
-              <div><span>Lucro unit.</span><strong id="pv-lucro">R$ 0,00</strong></div>
-              <div><span>Margem</span><strong id="pv-margem">0,0%</strong></div>
-            </div>
-
-            <p id="catalog-error" class="form-error" role="alert" hidden></p>
-
-            <div class="actions">
-              <button type="submit" id="catalog-submit-btn" class="btn btn-primary">Salvar no catálogo</button>
-              <button type="button" id="catalog-cancel-edit" class="btn btn-ghost" hidden>Cancelar edição</button>
-              <button type="button" id="catalog-reset" class="btn btn-ghost">Limpar</button>
-            </div>
-          </form>
-        </div>
-
-        <div id="catalog-grid" class="product-grid"></div>
-        <p id="catalog-empty" class="muted center empty" hidden>Seu catálogo está vazio.</p>
-      </section>
-    </main>
-
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  </div>
-
-  <script type="module" src="app.js?v=5"></script>
-</body>
-</html>
+                <input
