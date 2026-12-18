@@ -1,23 +1,32 @@
 /* =========================================================
-   Núcleo 3D — Tema escuro moderno e responsivo
+   Núcleo 3D — Identidade visual baseada na logomarca
    ========================================================= */
 
 :root {
-  --bg: #0f1117;
-  --surface: #171a23;
-  --surface-2: #1e222d;
-  --border: #2a2f3d;
-  --text: #e8eaf0;
-  --muted: #8b92a5;
-  --primary: #6c8cff;
-  --primary-hover: #8aa3ff;
-  --success: #3ddc97;
+  /* Cores da logomarca */
+  --brand-navy: #143d5e;         /* Azul-marinho do texto "NÚCLEO" */
+  --brand-cyan: #27a8e0;         /* Azul 3D principal */
+  --brand-cyan-light: #67d4f8;   /* Realce ciano */
+  --brand-orange: #f39a2b;       /* Laranja/âmbar do "3D" e cubo */
+  --brand-orange-deep: #e06b2b;  /* Laranja queimado de profundidade */
+
+  /* Superfícies claras alinhadas ao fundo da logo */
+  --bg: #f3f6fa;
+  --surface: #ffffff;
+  --surface-2: #eaf0f7;
+  --border: #d5e0ec;
+  --text: #143d5e;
+  --muted: #5a6d82;
+
+  /* Estados semânticos */
+  --success: #16a34a;
   --whatsapp: #25d366;
-  --whatsapp-hover: #2fe372;
-  --danger: #ff6b6b;
-  --warning: #ffc857;
+  --whatsapp-hover: #1fb858;
+  --danger: #dc2626;
+  --warning: #d97706;
+
   --radius: 14px;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow: 0 8px 24px rgba(20, 61, 94, 0.08);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -26,13 +35,16 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(1200px 600px at 10% -10%, #1a2040 0%, transparent 60%), var(--bg);
+  background:
+    radial-gradient(950px 460px at 10% -8%, rgba(39, 168, 224, 0.14) 0%, transparent 60%),
+    radial-gradient(760px 420px at 92% 0%, rgba(243, 154, 43, 0.12) 0%, transparent 58%),
+    var(--bg);
   color: var(--text);
   font-family: var(--font);
   line-height: 1.5;
@@ -46,6 +58,7 @@ body {
 h1, h2, h3 {
   margin: 0;
   line-height: 1.2;
+  color: var(--brand-navy);
 }
 
 h2 {
@@ -80,9 +93,10 @@ h3 {
 
 .login-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 410px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 4px solid var(--brand-orange);
   border-radius: var(--radius);
   padding: 2rem 1.75rem;
   box-shadow: var(--shadow);
@@ -98,22 +112,22 @@ h3 {
 }
 
 .brand-icon {
-  color: var(--primary);
+  color: var(--brand-cyan);
   font-size: 1.5rem;
 }
 
 .brand-logo {
-  height: 36px;
+  height: 40px;
   width: auto;
-  max-width: 140px;
+  max-width: 180px;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 8px;
   display: block;
 }
 
 .brand-logo-header {
-  height: 44px;
-  max-width: 190px;
+  height: 48px;
+  max-width: 220px;
 }
 
 .brand-lg {
@@ -121,9 +135,9 @@ h3 {
 }
 
 .brand-logo-lg {
-  height: 72px;
-  max-width: 240px;
-  border-radius: 10px;
+  height: 112px;
+  max-width: 320px;
+  border-radius: 12px;
 }
 
 /* ---------- Cabeçalho ---------- */
@@ -136,9 +150,9 @@ h3 {
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  padding: 0.75rem 1.25rem;
-  background: rgba(15, 17, 23, 0.88);
-  backdrop-filter: blur(10px);
+  padding: 0.7rem 1.25rem;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
 
@@ -159,7 +173,7 @@ h3 {
 .tabs {
   display: flex;
   gap: 0.4rem;
-  background: var(--surface);
+  background: var(--surface-2);
   padding: 0.3rem;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -178,18 +192,18 @@ h3 {
 }
 
 .tab:hover {
-  color: var(--text);
+  color: var(--brand-navy);
 }
 
 .tab.active {
-  background: var(--primary);
-  color: #0b1020;
+  background: var(--brand-navy);
+  color: #ffffff;
   font-weight: 600;
 }
 
 .tab:focus-visible,
 .btn:focus-visible {
-  outline: 2px solid var(--primary-hover);
+  outline: 2px solid var(--brand-cyan);
   outline-offset: 2px;
 }
 
@@ -233,12 +247,18 @@ h3 {
 }
 
 .kpi {
-  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 4px solid var(--brand-cyan);
   border-radius: var(--radius);
   padding: 1.1rem 1.25rem;
   display: grid;
   gap: 0.35rem;
+  box-shadow: var(--shadow);
+}
+
+.kpi:nth-child(3) {
+  border-top-color: var(--brand-orange);
 }
 
 .kpi-label {
@@ -251,6 +271,7 @@ h3 {
 .kpi-value {
   font-size: 1.6rem;
   font-variant-numeric: tabular-nums;
+  color: var(--brand-navy);
 }
 
 /* ---------- Formulários ---------- */
@@ -281,7 +302,7 @@ h3 {
 
 input, select, textarea {
   width: 100%;
-  background: var(--bg);
+  background: #f8fafc;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -291,6 +312,7 @@ input, select, textarea {
 }
 
 .readonly-input {
+  background: var(--surface-2);
   color: var(--muted);
   cursor: default;
 }
@@ -301,16 +323,17 @@ textarea {
 
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.2);
+  background: #ffffff;
+  border-color: var(--brand-cyan);
+  box-shadow: 0 0 0 3px rgba(39, 168, 224, 0.2);
 }
 
 .form-error {
   margin: 0.75rem 0 0;
   padding: 0.6rem 0.8rem;
   border-radius: 10px;
-  background: rgba(255, 107, 107, 0.12);
-  border: 1px solid rgba(255, 107, 107, 0.4);
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.35);
   color: var(--danger);
   font-size: 0.9rem;
 }
@@ -352,12 +375,13 @@ input:focus, select:focus, textarea:focus {
 }
 
 .btn-primary {
-  background: var(--primary);
-  color: #0b1020;
+  background: var(--brand-navy);
+  color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: var(--brand-cyan);
+  color: #0b2236;
 }
 
 .btn-whatsapp {
@@ -367,22 +391,23 @@ input:focus, select:focus, textarea:focus {
 
 .btn-whatsapp:hover {
   background: var(--whatsapp-hover);
+  color: #ffffff;
 }
 
 .btn-secondary {
   background: var(--surface-2);
-  color: var(--text);
+  color: var(--brand-navy);
   border-color: var(--border);
 }
 
 .btn-secondary:hover {
-  border-color: var(--primary);
+  border-color: var(--brand-cyan);
 }
 
 .btn-secondary[aria-pressed="true"] {
-  background: var(--primary);
-  color: #0b1020;
-  border-color: var(--primary);
+  background: var(--brand-orange);
+  color: #ffffff;
+  border-color: var(--brand-orange);
 }
 
 .btn-ghost {
@@ -392,18 +417,18 @@ input:focus, select:focus, textarea:focus {
 }
 
 .btn-ghost:hover {
-  color: var(--text);
-  border-color: var(--muted);
+  color: var(--brand-navy);
+  border-color: var(--brand-navy);
 }
 
 .btn-danger {
-  background: rgba(255, 107, 107, 0.12);
+  background: rgba(220, 38, 38, 0.09);
   color: var(--danger);
-  border-color: rgba(255, 107, 107, 0.35);
+  border-color: rgba(220, 38, 38, 0.3);
 }
 
 .btn-danger:hover {
-  background: rgba(255, 107, 107, 0.22);
+  background: rgba(220, 38, 38, 0.18);
 }
 
 .btn-sm {
@@ -418,7 +443,7 @@ input:focus, select:focus, textarea:focus {
   gap: 0.75rem;
   margin-top: 1.25rem;
   padding: 1rem;
-  background: var(--bg);
+  background: var(--surface-2);
   border: 1px dashed var(--border);
   border-radius: 12px;
 }
@@ -441,6 +466,7 @@ input:focus, select:focus, textarea:focus {
 
 .preview strong {
   font-variant-numeric: tabular-nums;
+  color: var(--brand-navy);
 }
 
 /* ---------- Tabela ---------- */
@@ -476,7 +502,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(39, 168, 224, 0.05);
 }
 
 .table td.name {
@@ -514,7 +540,7 @@ input:focus, select:focus, textarea:focus {
 
 .product-card:hover {
   transform: translateY(-3px);
-  border-color: var(--primary);
+  border-color: var(--brand-cyan);
 }
 
 .product-media {
@@ -534,34 +560,34 @@ input:focus, select:focus, textarea:focus {
   position: absolute;
   top: 0.6rem;
   left: 0.6rem;
-  background: rgba(15, 17, 23, 0.82);
-  border: 1px solid var(--border);
+  background: rgba(20, 61, 94, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(6px);
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--primary-hover);
+  color: var(--brand-cyan-light);
 }
 
 .stock-badge {
   position: absolute;
   top: 0.6rem;
   right: 0.6rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(61, 220, 151, 0.45);
-  background: rgba(15, 17, 23, 0.84);
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--success);
 }
 
 .stock-badge.out {
-  border-color: rgba(255, 107, 107, 0.45);
+  border-color: rgba(220, 38, 38, 0.35);
   color: var(--danger);
 }
 
@@ -597,6 +623,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 1.4rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  color: var(--brand-orange-deep);
 }
 
 .product-stock-text {
@@ -605,7 +632,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .product-stock-text strong {
-  color: var(--text);
+  color: var(--brand-navy);
 }
 
 .product-stock-text.out strong {
@@ -617,7 +644,7 @@ input:focus, select:focus, textarea:focus {
   grid-template-columns: repeat(2, 1fr);
   gap: 0.4rem 0.75rem;
   padding: 0.7rem;
-  background: var(--bg);
+  background: var(--surface-2);
   border: 1px dashed var(--border);
   border-radius: 10px;
   font-size: 0.8rem;
@@ -633,6 +660,7 @@ input:focus, select:focus, textarea:focus {
 
 .metrics strong {
   font-variant-numeric: tabular-nums;
+  color: var(--brand-navy);
 }
 
 .product-actions {
@@ -645,7 +673,7 @@ input:focus, select:focus, textarea:focus {
   flex: 1;
 }
 
-/* Modo Vitrine: esconde cadastro, custos internos e ações de gestão, mantendo o estoque e WhatsApp */
+/* Modo Vitrine */
 body.vitrine #catalog-form-card,
 body.vitrine .metrics,
 body.vitrine .admin-product-btn {
@@ -658,9 +686,10 @@ body.vitrine .admin-product-btn {
   right: 1.25rem;
   bottom: 1.25rem;
   z-index: 50;
-  background: var(--surface-2);
+  background: var(--surface);
+  color: var(--brand-navy);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--success);
+  border-left: 4px solid var(--brand-cyan);
   padding: 0.8rem 1.1rem;
   border-radius: 10px;
   box-shadow: var(--shadow);
@@ -689,8 +718,8 @@ body.vitrine .admin-product-btn {
     padding: 0.7rem 0.9rem;
   }
   .brand-logo-header {
-    height: 36px;
-    max-width: 140px;
+    height: 40px;
+    max-width: 170px;
   }
   .tabs {
     order: 3;
