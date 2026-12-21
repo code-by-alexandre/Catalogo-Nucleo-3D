@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#143d5e">
   <title>Núcleo 3D — Catálogo e Gestão</title>
   <link rel="icon" type="image/jpeg" href="WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body class="vitrine">
 
@@ -114,6 +114,7 @@
       <section id="tab-vendas" class="tab-panel" role="tabpanel" hidden>
         <div class="section-head">
           <h2>Vendas</h2>
+          <button type="button" id="export-csv-btn" class="btn btn-primary btn-sm">⬇ Exportar CSV</button>
           <button type="button" id="sync-counters-btn" class="btn btn-secondary btn-sm">Recalcular contadores</button>
         </div>
         <div class="kpi-grid">
@@ -121,6 +122,10 @@
           <div class="kpi"><span class="kpi-label">Custo</span><strong class="kpi-value" id="kpi-custo"></strong></div>
           <div class="kpi"><span class="kpi-label">Lucro</span><strong class="kpi-value" id="kpi-lucro"></strong></div>
           <div class="kpi"><span class="kpi-label">Margem</span><strong class="kpi-value" id="kpi-margem"></strong></div>
+        </div>
+        <div class="charts">
+          <div class="card"><h3>Vendas e lucro por mês</h3><div id="chart-month"></div></div>
+          <div class="card"><h3>Vendas e lucro por categoria</h3><div id="chart-category"></div></div>
         </div>
         <div class="card">
           <h3>Registrar venda</h3>
@@ -156,7 +161,15 @@
     </main>
   </div>
 
+  <button type="button" id="cart-open" class="btn btn-primary cart-open" hidden></button>
+  <aside id="cart-panel" class="card cart-panel" aria-label="Meu pedido" hidden>
+    <h3>Meu pedido</h3>
+    <div id="cart-items"></div>
+    <p>Total: <strong id="cart-total"></strong></p>
+    <a id="cart-send" class="btn btn-whats" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+    <button type="button" id="cart-close" class="btn btn-ghost btn-block">Continuar vendo</button>
+  </aside>
   <div id="toast" class="toast" role="status" hidden></div>
-  <script type="module" src="app.js?v=24"></script>
+  <script type="module" src="app.js?v=25"></script>
 </body>
 </html>
