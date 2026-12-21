@@ -13,6 +13,8 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  query,
+  where,
   increment,
   onSnapshot,
   runTransaction,
@@ -322,10 +324,11 @@ function startPublicCatalogListener() {
   );
 }
 
-function startAdminListeners() {
+function startAdminListeners(uid) {
+  if (!uid) return;
   if (state.unsubVendas) state.unsubVendas();
   state.unsubVendas = onSnapshot(
-    collection(db, COL_VENDAS),
+    query(collection(db, COL_VENDAS), where("uid", "==", uid)),
     (snap) => {
       state.vendas = snap.docs
         .map((d) => ({ id: d.id, ...(d.data() || {}), _ms: toMillis(d.data()?.createdAt) }))
@@ -355,10 +358,11 @@ onAuthStateChanged(auth, (user) => {
     if ($("login-password")) $("login-password").value = "";
     if ($("vitrine-btn")) $("vitrine-btn").setAttribute("aria-pressed", "false");
     setAdminMode(true);
-    startAdminListeners();
+    startAdminListeners(user.uid);
   } else {
     stopAdminListeners();
     state.vendas = [];
+    renderVendas();
     setAdminMode(false);
   }
 });
