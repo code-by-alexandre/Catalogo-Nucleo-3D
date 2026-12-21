@@ -218,6 +218,8 @@ onSnapshot(collection(db, COL_CATALOGO), (snap) => {
   renderCatalogo();
   renderProductSelect();
   updateSalePreview();
+  renderCarrinho();
+  renderGraficos();
   agendarSync();
   migrarCustos();
 }, (err) => toast(`Erro ao carregar catálogo: ${errText(err)}`, true));
@@ -248,11 +250,10 @@ async function migrarCustos() {
 
 function botaoWhats(p, estoque, preco) {
   if (!/^\d{12,13}$/.test(WHATSAPP)) return "";
-  const msg = estoque
-    ? `Olá! Quero pedir: ${p.nome} (${fmtMoney(preco)}).`
-    : `Olá! O item ${p.nome} está esgotado. Há previsão de reposição?`;
+  if (estoque) return `<button type="button" class="btn btn-whats" data-add="${esc(p.id)}">Adicionar ao pedido</button>`;
+  const msg = `Olá! O item ${p.nome} está esgotado. Há previsão de reposição?`;
   return `<a class="btn btn-whats" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}">
-    ${estoque ? "Pedir pelo WhatsApp" : "Consultar disponibilidade"}</a>`;
+    Consultar disponibilidade</a>`;
 }
 
 function fillSelect(id, key, values, allLabel) {
@@ -529,6 +530,7 @@ function renderVendas() {
   $("kpi-custo").textContent = fmtMoney(custo);
   $("kpi-lucro").textContent = fmtMoney(lucro);
   $("kpi-margem").textContent = fmtPct(faturamento ? (lucro / faturamento) * 100 : 0);
+  renderGraficos();
   $("sales-empty").hidden = state.vendas.length > 0;
   $("sales-body").innerHTML = state.vendas.map((v) => `
     <tr>
@@ -630,6 +632,118 @@ async function trackVisit() {
     // o contador não pode atrapalhar o catálogo
   }
 }
+
+/* ---------- Carrinho de pedido ---------- */
+const CART_KEY = "nucleo3d_carrinho";
+let carrinho = {};
+try { carrinho = JSON.parse(localStorage.getItem(CART_KEY)) || {}; } catch { /* sem armazenamento */ }
+
+// Só itens que ainda existem, limitados ao estoque
+const itensCarrinho = () => state.catalogo
+  .map((p) => ({ p, qtd: Math.min(int(carrinho[p.id]), int(p.estoque)) }))
+  .filter((i) => i.qtd > 0);
+
+function mudarCarrinho(id, delta) {
+  const p = state.catalogo.find((x) => x.id === id);
+  if (!p) return;
+  const atual = Math.min(int(carrinho[id]), int(p.estoque));
+  if (delta > 0 && atual >= int(p.estoque)) return toast("Quantidade máxima em estoque.", true);
+  carrinho[id] = Math.max(0, atual + delta);
+  try { localStorage.setItem(CART_KEY, JSON.stringify(carrinho)); } catch { /* segue só em memória */ }
+  renderCarrinho();
+}
+
+function renderCarrinho() {
+  const itens = itensCarrinho();
+  const total = itens.reduce((s, i) => s + i.qtd * (Number(i.p.precoSugerido) || 0), 0);
+  const unidades = itens.reduce((s, i) => s + i.qtd, 0);
+  $("cart-open").hidden = !unidades;
+  $("cart-open").textContent = `🛒 Meu pedido (${unidades})`;
+  if (!unidades) $("cart-panel").hidden = true;
+  $("cart-items").innerHTML = itens.map(({ p, qtd }) => `
+    <div class="cart-row">
+      <span>${esc(p.nome)}</span>
+      <button type="button" class="btn btn-ghost btn-sm" data-cart="${esc(p.id)}" data-delta="-1" aria-label="Diminuir">−</button>
+      <strong>${qtd}</strong>
+      <button type="button" class="btn btn-ghost btn-sm" data-cart="${esc(p.id)}" data-delta="1" aria-label="Aumentar">+</button>
+    </div>`).join("");
+  $("cart-total").textContent = fmtMoney(total);
+  const linhas = itens.map(({ p, qtd }) => `• ${qtd}x ${p.nome} (${fmtMoney(qtd * (Number(p.precoSugerido) || 0))})`);
+  $("cart-send").href = `https://wa.me/${WHATSAPP}?text=` +
+    encodeURIComponent(`Olá! Quero fazer este pedido:\n${linhas.join("\n")}\nTotal: ${fmtMoney(total)}`);
+}
+
+$("catalog-grid").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-add]");
+  if (!btn) return;
+  mudarCarrinho(btn.dataset.add, 1);
+});
+$("cart-items").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-cart]");
+  if (btn) mudarCarrinho(btn.dataset.cart, Number(btn.dataset.delta));
+});
+$("cart-open").addEventListener("click", () => { $("cart-panel").hidden = !$("cart-panel").hidden; });
+$("cart-close").addEventListener("click", () => { $("cart-panel").hidden = true; });
+
+/* ---------- Gráficos ---------- */
+const produtoDaVenda = (v) => state.catalogo.find((p) => p.id === v.produtoId) ||
+  state.catalogo.find((p) => normalize(v.nome) && normalize(p.nome) === normalize(v.nome));
+
+function agrupar(chave) {
+  const grupos = {};
+  for (const v of state.vendas) {
+    const g = (grupos[chave(v)] ||= { faturamento: 0, lucro: 0, unidades: 0 });
+    g.faturamento += Number(v.precoVenda) || 0;
+    g.lucro += Number(v.lucro) || 0;
+    g.unidades += qtdVenda(v);
+  }
+  return grupos;
+}
+
+function barras(entradas) {
+  const max = Math.max(1, ...entradas.flatMap(([, g]) => [g.faturamento, Math.abs(g.lucro)]));
+  const barra = (valor, classe) => `<div class="bar ${classe}" style="width:${(Math.abs(valor) / max) * 100}%"></div>`;
+  return entradas.map(([nome, g]) => `
+    <div class="chart-row">
+      <strong>${esc(nome)}</strong> <span class="muted">${g.unidades} un.</span>
+      ${barra(g.faturamento, "")}<small>Faturamento ${fmtMoney(g.faturamento)}</small>
+      ${barra(g.lucro, g.lucro >= 0 ? "bar-lucro" : "bar-prejuizo")}<small>Lucro ${fmtMoney(g.lucro)}</small>
+    </div>`).join("") || '<p class="muted">Sem vendas para exibir.</p>';
+}
+
+function renderGraficos() {
+  // Chave AAAA-MM para ordenar; vendas sem data ficam separadas
+  const meses = Object.entries(agrupar((v) => {
+    if (!toMillis(v.createdAt)) return "Sem data";
+    const d = new Date(v._ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  })).sort(([a], [b]) => a.localeCompare(b)).slice(-12)
+    .map(([k, g]) => [k.includes("-") && k[0] === "2" ? k.split("-").reverse().join("/") : k, g]);
+  $("chart-month").innerHTML = barras(meses);
+  $("chart-category").innerHTML = barras(Object.entries(agrupar((v) => {
+    const p = produtoDaVenda(v);
+    return p ? categoriaDe(p) : "Produto removido";
+  })).sort(([, a], [, b]) => b.faturamento - a.faturamento));
+}
+
+/* ---------- Backup em CSV ---------- */
+$("export-csv-btn").addEventListener("click", () => {
+  if (!state.user || !state.vendas.length) return toast("Não há vendas para exportar.", true);
+  // Evita que textos sejam lidos como fórmula pela planilha
+  const texto = (v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+  const num = (v) => (Number(v) || 0).toFixed(2).replace(".", ",");
+  const linhas = state.vendas.map((v) => [
+    texto(toMillis(v.createdAt) ? new Date(v._ms).toLocaleString("pt-BR") : ""),
+    texto(v.cliente), texto(v.nome), qtdVenda(v),
+    num(v.precoUnitario), num(v.precoVenda), num(v.custoTotal), num(v.lucro),
+  ].join(";"));
+  const csv = ["Data;Cliente;Produto;Quantidade;Preço unitário;Total;Custo;Lucro", ...linhas].join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+  link.download = `vendas-nucleo3d-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
 
 trackVisit();
 updatePreview();
