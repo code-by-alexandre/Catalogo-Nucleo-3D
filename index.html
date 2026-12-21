@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#143d5e">
   <title>Núcleo 3D — Catálogo e Gestão</title>
   <link rel="icon" type="image/jpeg" href="WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="vitrine">
 
@@ -57,6 +57,14 @@
               <option value="all">Todos</option>
               <option value="in-stock">Em estoque</option>
               <option value="out-of-stock">Esgotados</option>
+            </select>
+          </label>
+          <label class="field"><span>Ordenar por</span>
+            <select id="catalog-sort">
+              <option value="recentes">Novidades</option>
+              <option value="vendidos">Mais vendidos</option>
+              <option value="menor">Menor preço</option>
+              <option value="maior">Maior preço</option>
             </select>
           </label>
           <button type="button" id="catalog-clear-filters" class="btn btn-ghost btn-sm">Limpar filtros</button>
@@ -149,6 +157,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <script type="module" src="app.js?v=23"></script>
+  <script type="module" src="app.js?v=24"></script>
 </body>
 </html>
