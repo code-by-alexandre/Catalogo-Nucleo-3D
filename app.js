@@ -176,7 +176,7 @@ onAuthStateChanged(auth, (user) => {
 
   state.unsubVendas = onSnapshot(
     collection(db, COL_VENDAS),
-    (snap) => { state.vendas = sortDocs(snap); state.vendasCarregadas = true; renderVendas(); },
+    (snap) => { state.vendas = sortDocs(snap); state.vendasCarregadas = true; renderVendas(); agendarSync(); },
     (err) => toast(`Erro ao carregar vendas: ${errText(err)}`, true));
   state.unsubVisits = onSnapshot(
     ADMIN_VISITS_DOC,
@@ -186,7 +186,11 @@ onAuthStateChanged(auth, (user) => {
 
 /* ---------- Catálogo ---------- */
 onSnapshot(PUBLIC_SALES_DOC,
-  (snap) => { $("public-sales-count").textContent = fmtNum(snap.data()?.vendasRealizadas); },
+  (snap) => {
+    state.totalPublico = int(snap.data()?.vendasRealizadas);
+    $("public-sales-count").textContent = fmtNum(state.totalPublico);
+    agendarSync();
+  },
   () => { $("public-sales-count").textContent = "—"; });
 
 onSnapshot(collection(db, COL_CATALOGO), (snap) => {
@@ -195,6 +199,7 @@ onSnapshot(collection(db, COL_CATALOGO), (snap) => {
   renderCatalogo();
   renderProductSelect();
   updateSalePreview();
+  agendarSync();
 }, (err) => toast(`Erro ao carregar catálogo: ${errText(err)}`, true));
 
 function fillSelect(id, key, values, allLabel) {
@@ -492,10 +497,18 @@ $("sales-body").addEventListener("click", async (e) => {
   }
 });
 
-// Refaz os contadores a partir do histórico de vendas (inclui as antigas)
-$("sync-counters-btn").addEventListener("click", async () => {
-  if (!state.user || !state.vendasCarregadas) return toast("Aguarde o carregamento das vendas.", true);
-  if (!confirm("Recalcular os contadores com base em todas as vendas?")) return;
+// Contadores sempre derivados do histórico de vendas (inclui as antigas)
+let syncTimer;
+function agendarSync() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => sincronizar(false), 800);
+}
+
+async function sincronizar(manual) {
+  if (!state.user || !state.vendasCarregadas || !state.catalogo.length) {
+    if (manual) toast("Aguarde o carregamento das vendas e do catálogo.", true);
+    return;
+  }
   const totais = {};
   let geral = 0;
   let semProduto = 0;
@@ -503,21 +516,26 @@ $("sync-counters-btn").addEventListener("click", async () => {
     const qtd = qtdVenda(v);
     geral += qtd;
     // Liga pelo ID; se não existir, tenta pelo nome do produto
+    const nome = normalize(v.nome || v.produto);
     const produto = state.catalogo.find((p) => p.id === v.produtoId) ||
-      state.catalogo.find((p) => normalize(p.nome) === normalize(v.nome));
+      state.catalogo.find((p) => nome && normalize(p.nome) === nome);
     if (produto) totais[produto.id] = (totais[produto.id] || 0) + qtd;
     else semProduto += qtd;
   }
+  const mudaram = state.catalogo.filter((p) => p.vendidos !== (totais[p.id] || 0));
   try {
-    const batch = writeBatch(db);
-    state.catalogo.forEach((p) => batch.update(doc(db, COL_CATALOGO, p.id), { vendidos: totais[p.id] || 0 }));
-    batch.set(PUBLIC_SALES_DOC, { vendasRealizadas: geral, atualizadoEm: serverTimestamp() }, { merge: true });
-    await batch.commit();
-    toast(`${geral} un. no total; ${semProduto} sem produto correspondente.`);
+    if (mudaram.length || state.totalPublico !== geral) {
+      const batch = writeBatch(db);
+      mudaram.forEach((p) => batch.update(doc(db, COL_CATALOGO, p.id), { vendidos: totais[p.id] || 0 }));
+      batch.set(PUBLIC_SALES_DOC, { vendasRealizadas: geral, atualizadoEm: serverTimestamp() }, { merge: true });
+      await batch.commit();
+    }
+    if (manual) toast(`${geral} un. no total; ${semProduto} sem produto correspondente.`);
   } catch (err) {
-    toast(`Erro ao recalcular: ${errText(err)}`, true);
+    toast(`Erro ao atualizar contadores: ${errText(err)}`, true);
   }
-});
+}
+$("sync-counters-btn").addEventListener("click", () => sincronizar(true));
 
 $("vitrine-btn").addEventListener("click", () => {
   const ativo = $("vitrine-btn").getAttribute("aria-pressed") !== "true";
