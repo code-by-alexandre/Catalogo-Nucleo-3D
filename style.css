@@ -80,3 +80,15 @@ body.vitrine .metrics,body.vitrine .product-actions{display:none}
 .form-error{color:var(--danger);font-size:.88rem}
 .toast{position:fixed;bottom:1.25rem;right:1.25rem;z-index:80;background:var(--brand-navy);color:#fff;padding:.7rem 1rem;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .toast.error{background:var(--danger)}
+
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
+.chart-row{margin-bottom:.9rem}
+.chart-row small{display:block;color:var(--muted)}
+.bar{height:10px;min-width:2px;margin-top:.3rem;border-radius:4px;background:var(--brand-navy)}
+.bar-lucro{background:var(--success)}
+.bar-prejuizo{background:var(--danger)}
+.cart-open{position:fixed;left:1rem;bottom:1rem;z-index:60}
+.cart-panel{position:fixed;left:1rem;bottom:4.5rem;z-index:70;width:min(360px,calc(100vw - 2rem));max-height:70vh;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.cart-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.cart-row span{flex:1}
+.cart-panel .btn-whats{margin-bottom:.5rem}
