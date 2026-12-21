@@ -13,8 +13,6 @@ import {
   updateDoc,
   deleteDoc,
   doc,
-  query,
-  where,
   increment,
   onSnapshot,
   runTransaction,
@@ -212,7 +210,14 @@ $("login-form")?.addEventListener("submit", async (e) => {
   }
 });
 
-$("logout-btn")?.addEventListener("click", () => signOut(auth));
+$("logout-btn")?.addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+    toast("Sessão encerrada.");
+  } catch (err) {
+    toast(`Erro ao sair: ${err.code || err.message}`, true);
+  }
+});
 
 function switchTab(name) {
   if (name === "vendas" && !state.user) name = "catalogo";
@@ -288,7 +293,7 @@ async function trackVisitOncePerSession() {
         ADMIN_VISITS_DOC,
         { visitas: 1, atualizadoEm: serverTimestamp() },
         { merge: true }
-      );
+      ).catch(() => {});
     }
   }
 }
@@ -307,19 +312,28 @@ function startPublicCatalogListener() {
       renderProductSelect();
       updateSalePreview();
     },
-    (err) => toast(`Erro ao carregar catálogo: ${err.code || err.message}`, true)
+    (err) => {
+      if ($("catalog-empty")) {
+        $("catalog-empty").textContent = "Não foi possível carregar o catálogo (verifique as regras do Firestore).";
+        $("catalog-empty").hidden = false;
+      }
+      toast(`Erro ao carregar catálogo: ${err.code || err.message}`, true);
+    }
   );
 }
 
-function startAdminListeners(uid) {
+function startAdminListeners() {
   if (state.unsubVendas) state.unsubVendas();
   state.unsubVendas = onSnapshot(
-    query(collection(db, COL_VENDAS), where("uid", "==", uid)),
+    collection(db, COL_VENDAS),
     (snap) => {
       state.vendas = snap.docs
         .map((d) => ({ id: d.id, ...(d.data() || {}), _ms: toMillis(d.data()?.createdAt) }))
         .sort((a, b) => b._ms - a._ms);
       renderVendas();
+    },
+    (err) => {
+      toast(`Erro ao carregar vendas: ${err.code || err.message}`, true);
     }
   );
   startAdminVisitsListener();
@@ -339,8 +353,9 @@ onAuthStateChanged(auth, (user) => {
   if (user) {
     if ($("user-email")) $("user-email").textContent = user.email || "";
     if ($("login-password")) $("login-password").value = "";
+    if ($("vitrine-btn")) $("vitrine-btn").setAttribute("aria-pressed", "false");
     setAdminMode(true);
-    startAdminListeners(user.uid);
+    startAdminListeners();
   } else {
     stopAdminListeners();
     state.vendas = [];
@@ -386,7 +401,10 @@ function renderCatalogo() {
   const hasCatalogItems = state.catalogo.length > 0;
   const filtered = getFilteredCatalog();
 
-  if ($("catalog-empty")) $("catalog-empty").hidden = hasCatalogItems;
+  if ($("catalog-empty")) {
+    $("catalog-empty").textContent = "Seu catálogo está vazio.";
+    $("catalog-empty").hidden = hasCatalogItems;
+  }
   if ($("catalog-no-results")) $("catalog-no-results").hidden = !hasCatalogItems || filtered.length > 0;
 
   grid.innerHTML = filtered
@@ -410,7 +428,7 @@ function renderCatalogo() {
       return `
         <article class="product-card">
           <div class="product-media">
-            <img src="${esc(img)}" alt="${esc(p.nome || "Produto")}" loading="lazy" referrerpolicy="no-referrer" />
+            <img src="${esc(img)}" alt="${esc(p.nome || "Produto")}" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';" />
             <span class="tag">${esc(p.material || "—")}</span>
             <span class="stock-badge ${semEstoque ? "out" : ""}">
               ${semEstoque ? "Esgotado" : `${estoque} un. disponível`}
@@ -604,7 +622,14 @@ function updateSalePreview() {
   const produto = getSelectedProduct();
   const qtd = Math.max(0, readInt("sale-qtd"));
   const precoUnit = readNum("sale-preco");
-  if (!produto) return;
+  if (!produto) {
+    if ($("sale-estoque-info")) $("sale-estoque-info").value = "—";
+    if ($("pv-venda-total")) $("pv-venda-total").textContent = "R$ 0,00";
+    if ($("pv-venda-custo")) $("pv-venda-custo").textContent = "R$ 0,00";
+    if ($("pv-venda-lucro")) $("pv-venda-lucro").textContent = "R$ 0,00";
+    if ($("pv-venda-estoque")) $("pv-venda-estoque").textContent = "—";
+    return;
+  }
   const r = calcularCustosUnitario({
     peso: Number(produto.peso) || 0,
     precoRolo: Number(produto.precoRolo) || 0,
@@ -624,6 +649,11 @@ function updateSalePreview() {
 }
 
 $("sale-form")?.addEventListener("input", updateSalePreview);
+$("sale-reset")?.addEventListener("click", () => {
+  $("sale-form")?.reset();
+  showError("sale-error", "");
+  updateSalePreview();
+});
 
 $("sale-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -670,6 +700,7 @@ $("sale-form")?.addEventListener("submit", async (e) => {
     });
     toast("Venda registrada e estoque atualizado.");
     $("sale-form").reset();
+    updateSalePreview();
   } catch (err) {
     showError("sale-error", err.message);
   } finally {
@@ -708,8 +739,12 @@ function renderVendas() {
 $("sales-body")?.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-del-sale]");
   if (!btn || !state.user) return;
-  await deleteDoc(doc(db, COL_VENDAS, btn.dataset.delSale));
-  toast("Venda excluída.");
+  try {
+    await deleteDoc(doc(db, COL_VENDAS, btn.dataset.delSale));
+    toast("Venda excluída.");
+  } catch (err) {
+    toast(`Erro ao excluir venda: ${err.code || err.message}`, true);
+  }
 });
 
 $("vitrine-btn")?.addEventListener("click", () => {
