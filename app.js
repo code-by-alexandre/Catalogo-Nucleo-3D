@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, collection, addDoc, setDoc, updateDoc, deleteDoc, doc, query, where,
+  getFirestore, collection, addDoc, setDoc, updateDoc, deleteDoc, doc,
   increment, onSnapshot, runTransaction, serverTimestamp, writeBatch,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -32,6 +32,8 @@ const fmtMoney = (v) => brl.format(Number.isFinite(v) ? v : 0);
 const fmtNum = (v) => (Number(v) || 0).toLocaleString("pt-BR");
 const fmtPct = (v) => `${(Number.isFinite(v) ? v : 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const int = (v) => Math.max(0, Math.floor(Number(v) || 0));
+// Vendas antigas sem quantidade contam como 1 unidade
+const qtdVenda = (v) => int(v.quantidade) || 1;
 const readText = (id) => $(id).value.trim();
 const readNum = (id) => {
   const n = parseFloat(readText(id).replace(",", "."));
@@ -173,7 +175,7 @@ onAuthStateChanged(auth, (user) => {
   if (!user) return;
 
   state.unsubVendas = onSnapshot(
-    query(collection(db, COL_VENDAS), where("uid", "==", user.uid)),
+    collection(db, COL_VENDAS),
     (snap) => { state.vendas = sortDocs(snap); state.vendasCarregadas = true; renderVendas(); },
     (err) => toast(`Erro ao carregar vendas: ${errText(err)}`, true));
   state.unsubVisits = onSnapshot(
@@ -451,7 +453,7 @@ function renderVendas() {
       <td>${new Date(v._ms).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</td>
       <td>${esc(v.cliente || "—")}</td>
       <td>${esc(v.nome)}</td>
-      <td class="num">${int(v.quantidade)}</td>
+      <td class="num">${qtdVenda(v)}</td>
       <td class="num">${fmtMoney(Number(v.custoTotal))}</td>
       <td class="num">${fmtMoney(Number(v.precoVenda))}</td>
       <td class="num ${Number(v.lucro) >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(Number(v.lucro))}</td>
@@ -469,8 +471,8 @@ $("sales-body").addEventListener("click", async (e) => {
     await runTransaction(db, async (tx) => {
       const sale = await tx.get(saleRef);
       if (!sale.exists()) return;
-      const { produtoId, quantidade } = sale.data();
-      const qtd = int(quantidade);
+      const { produtoId } = sale.data();
+      const qtd = qtdVenda(sale.data());
       const productRef = produtoId ? doc(db, COL_CATALOGO, produtoId) : null;
       const product = productRef ? await tx.get(productRef) : null;
       const resumo = await tx.get(PUBLIC_SALES_DOC);
@@ -493,19 +495,25 @@ $("sales-body").addEventListener("click", async (e) => {
 // Refaz os contadores a partir do histórico de vendas (inclui as antigas)
 $("sync-counters-btn").addEventListener("click", async () => {
   if (!state.user || !state.vendasCarregadas) return toast("Aguarde o carregamento das vendas.", true);
-  if (!confirm("Recalcular os contadores com base nas vendas desta conta?")) return;
+  if (!confirm("Recalcular os contadores com base em todas as vendas?")) return;
   const totais = {};
   let geral = 0;
+  let semProduto = 0;
   for (const v of state.vendas) {
-    geral += int(v.quantidade);
-    totais[v.produtoId] = (totais[v.produtoId] || 0) + int(v.quantidade);
+    const qtd = qtdVenda(v);
+    geral += qtd;
+    // Liga pelo ID; se não existir, tenta pelo nome do produto
+    const produto = state.catalogo.find((p) => p.id === v.produtoId) ||
+      state.catalogo.find((p) => normalize(p.nome) === normalize(v.nome));
+    if (produto) totais[produto.id] = (totais[produto.id] || 0) + qtd;
+    else semProduto += qtd;
   }
   try {
     const batch = writeBatch(db);
     state.catalogo.forEach((p) => batch.update(doc(db, COL_CATALOGO, p.id), { vendidos: totais[p.id] || 0 }));
     batch.set(PUBLIC_SALES_DOC, { vendasRealizadas: geral, atualizadoEm: serverTimestamp() }, { merge: true });
     await batch.commit();
-    toast("Contadores atualizados.");
+    toast(`${geral} un. no total; ${semProduto} sem produto correspondente.`);
   } catch (err) {
     toast(`Erro ao recalcular: ${errText(err)}`, true);
   }
