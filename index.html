@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#143d5e" />
   <title>Núcleo 3D — Catálogo e Gestão</title>
   <link rel="icon" type="image/jpeg" href="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg" />
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body>
 
@@ -174,4 +174,130 @@
 
               <label class="field span-3">
                 <span>Descrição / Dimensões</span>
-                <textarea id="cat-descricao" rows="3" placeholder="Ex: 12 × 8 ×
+                <textarea id="cat-descricao" rows="3" placeholder="Ex: 12 × 8 × 5 cm, acabamento fosco"></textarea>
+              </label>
+            </div>
+
+            <div class="preview" aria-live="polite">
+              <div><span>Filamento</span><strong id="pv-filamento">R$ 0,00</strong></div>
+              <div><span>Energia</span><strong id="pv-energia">R$ 0,00</strong></div>
+              <div><span>Taxa</span><strong id="pv-taxa">R$ 0,00</strong></div>
+              <div><span>Custo unit.</span><strong id="pv-custo">R$ 0,00</strong></div>
+              <div><span>Lucro unit.</span><strong id="pv-lucro">R$ 0,00</strong></div>
+              <div><span>Margem</span><strong id="pv-margem">0,0%</strong></div>
+            </div>
+
+            <p id="catalog-error" class="form-error" role="alert" hidden></p>
+
+            <div class="actions">
+              <button type="submit" id="catalog-submit-btn" class="btn btn-primary">Salvar no catálogo</button>
+              <button type="button" id="catalog-cancel-edit" class="btn btn-ghost" hidden>Cancelar edição</button>
+              <button type="button" id="catalog-reset" class="btn btn-ghost">Limpar</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="catalog-grid" class="product-grid"></div>
+        <p id="catalog-empty" class="muted center empty" hidden>Seu catálogo está vazio.</p>
+        <p id="catalog-no-results" class="muted center empty" hidden>Nenhum produto encontrado com esses filtros.</p>
+      </section>
+
+      <!-- ---------- ABA 2: VENDAS (ADMIN) ---------- -->
+      <section id="tab-vendas" class="tab-panel" role="tabpanel" data-admin-only hidden>
+        <div class="kpi-grid">
+          <article class="kpi">
+            <span class="kpi-label">Faturamento Total</span>
+            <strong class="kpi-value" id="kpi-faturamento">R$ 0,00</strong>
+          </article>
+          <article class="kpi">
+            <span class="kpi-label">Custo Total (Itens Vendidos)</span>
+            <strong class="kpi-value" id="kpi-custo">R$ 0,00</strong>
+          </article>
+          <article class="kpi">
+            <span class="kpi-label">Lucro Líquido</span>
+            <strong class="kpi-value" id="kpi-lucro">R$ 0,00</strong>
+          </article>
+          <article class="kpi">
+            <span class="kpi-label">Margem de Lucro Média</span>
+            <strong class="kpi-value" id="kpi-margem">0,0%</strong>
+          </article>
+        </div>
+
+        <div class="card">
+          <h2>Registrar Venda e Dar Baixa no Estoque</h2>
+          <form id="sale-form" novalidate>
+            <div class="form-grid">
+              <label class="field span-2">
+                <span>Produto do catálogo</span>
+                <select id="sale-product-select" required>
+                  <option value="">— Selecione um produto —</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Estoque disponível</span>
+                <input type="text" id="sale-estoque-info" value="—" readonly class="readonly-input" />
+              </label>
+
+              <label class="field span-2">
+                <span>Nome do cliente</span>
+                <input type="text" id="sale-cliente" placeholder="Ex: João Silva" required />
+              </label>
+
+              <label class="field">
+                <span>Quantidade vendida</span>
+                <input type="number" id="sale-qtd" min="1" step="1" value="1" required />
+              </label>
+
+              <label class="field">
+                <span>Preço unitário (R$)</span>
+                <input type="number" id="sale-preco" min="0" step="any" value="0" required />
+              </label>
+            </div>
+
+            <div class="preview preview-4" aria-live="polite">
+              <div><span>Total da venda</span><strong id="pv-venda-total">R$ 0,00</strong></div>
+              <div><span>Custo total</span><strong id="pv-venda-custo">R$ 0,00</strong></div>
+              <div><span>Lucro líquido</span><strong id="pv-venda-lucro">R$ 0,00</strong></div>
+              <div><span>Estoque após venda</span><strong id="pv-venda-estoque">—</strong></div>
+            </div>
+
+            <p id="sale-error" class="form-error" role="alert" hidden></p>
+
+            <div class="actions">
+              <button type="submit" class="btn btn-primary">Registrar venda</button>
+              <button type="button" id="sale-reset" class="btn btn-ghost">Limpar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Histórico de Vendas</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Cliente</th>
+                  <th>Produto</th>
+                  <th class="num">Qtd</th>
+                  <th class="num">Custo total</th>
+                  <th class="num">Total venda</th>
+                  <th class="num">Lucro líquido</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="sales-body"></tbody>
+            </table>
+          </div>
+          <p id="sales-empty" class="muted center empty" hidden>Nenhuma venda registrada ainda.</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script type="module" src="app.js?v=19"></script>
+</body>
+</html>
