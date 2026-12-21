@@ -1,118 +1,154 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#143d5e" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#143d5e">
   <title>Núcleo 3D — Catálogo e Gestão</title>
-  <link rel="icon" type="image/jpeg" href="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg" />
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="icon" type="image/jpeg" href="WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
-<body>
+<body class="vitrine">
 
-  <!-- ===================== TELA DE LOGIN ===================== -->
   <main id="login-screen" class="login-screen" hidden>
     <form id="login-form" class="login-card" novalidate>
-      <div class="brand brand-lg">
-        <img
-          src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg"
-          alt="Núcleo 3D — Sua ideia no centro."
-          class="brand-logo brand-logo-lg"
-          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
-        />
-        <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
-      </div>
+      <div class="brand"><img src="WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg" alt="Núcleo 3D" class="brand-logo-lg"></div>
       <p class="muted center">Acesse com seu e-mail e senha de administrador.</p>
-
-      <label class="field">
-        <span>E-mail</span>
-        <input type="email" id="login-email" autocomplete="username" placeholder="voce@email.com" required />
-      </label>
-
-      <label class="field">
-        <span>Senha</span>
-        <input type="password" id="login-password" autocomplete="current-password" placeholder="••••••••" required />
-      </label>
-
+      <label class="field"><span>E-mail</span><input type="email" id="login-email" autocomplete="username" required></label>
+      <label class="field"><span>Senha</span><input type="password" id="login-password" autocomplete="current-password" required></label>
       <p id="login-error" class="form-error" role="alert" hidden></p>
-
       <button type="submit" id="login-btn" class="btn btn-primary btn-block">Entrar</button>
       <button type="button" id="back-catalog-btn" class="btn btn-ghost btn-block">← Voltar ao catálogo</button>
     </form>
   </main>
 
-  <!-- ===================== APLICAÇÃO ===================== -->
   <div id="app">
     <header class="app-header">
-      <div class="brand">
-        <img
-          src="https://code-by-alexandre.github.io/Gest-o-de-vendas-3D/WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg"
-          alt="Núcleo 3D"
-          class="brand-logo brand-logo-header"
-          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
-        />
-        <span class="brand-icon" aria-hidden="true" style="display:none;">⬢</span>
-      </div>
-
+      <div class="brand"><img src="WhatsApp%20Image%202026-12-02%20at%2012.31.41%20(3).jpeg" alt="Núcleo 3D" class="brand-logo-header"></div>
       <nav class="tabs" role="tablist" aria-label="Seções">
         <button type="button" class="tab active" role="tab" data-tab="catalogo" aria-selected="true">🧩 Catálogo</button>
         <button type="button" class="tab" role="tab" data-tab="vendas" data-admin-only aria-selected="false" hidden>📊 Vendas</button>
       </nav>
-
       <div class="user-box">
-        <span id="user-email" class="muted user-email" hidden></span>
+        <span id="user-email" class="muted" hidden></span>
         <button type="button" id="open-login-btn" class="btn btn-primary btn-sm">Entrar (Admin)</button>
         <button type="button" id="logout-btn" class="btn btn-ghost btn-sm" hidden>Sair</button>
       </div>
     </header>
 
     <main class="container">
-
-      <!-- ---------- ABA 1: CATÁLOGO ---------- -->
       <section id="tab-catalogo" class="tab-panel active" role="tabpanel">
         <div class="section-head">
           <h2>Catálogo de Produtos</h2>
           <button type="button" id="vitrine-btn" class="btn btn-secondary" data-admin-only aria-pressed="false" hidden>🖼️ Modo Vitrine</button>
         </div>
 
-        <div class="public-metrics" aria-label="Contadores">
-          <div class="public-metric-item">
-            <span>Vendas realizadas</span>
-            <strong id="public-sales-count">—</strong>
-          </div>
-          <div class="public-metric-item" data-admin-only hidden>
-            <span>Acessos (ADM)</span>
-            <strong id="admin-visits-count">—</strong>
-          </div>
+        <div class="public-metrics">
+          <div class="public-metric-item"><span>Vendas realizadas</span><strong id="public-sales-count">—</strong></div>
+          <div class="public-metric-item" data-admin-only hidden><span>Acessos (ADM)</span><strong id="admin-visits-count">—</strong></div>
         </div>
 
         <div class="catalog-toolbar" role="region" aria-label="Filtros do catálogo">
-          <label class="field catalog-search-field">
-            <span>Buscar no catálogo</span>
-            <input type="search" id="catalog-search" placeholder="Pesquisar por nome, descrição ou material…" autocomplete="off" />
-          </label>
-
-          <label class="field">
-            <span>Material</span>
-            <select id="catalog-material-filter">
-              <option value="">Todos os materiais</option>
-            </select>
-          </label>
-
-          <label class="field">
-            <span>Disponibilidade</span>
+          <label class="field"><span>Buscar no catálogo</span><input type="search" id="catalog-search" placeholder="Nome, categoria, material…" autocomplete="off"></label>
+          <label class="field"><span>Categoria</span><select id="catalog-category-filter"><option value="">Todas as categorias</option></select></label>
+          <label class="field"><span>Material</span><select id="catalog-material-filter"><option value="">Todos os materiais</option></select></label>
+          <label class="field"><span>Disponibilidade</span>
             <select id="catalog-stock-filter">
               <option value="all">Todos</option>
               <option value="in-stock">Em estoque</option>
               <option value="out-of-stock">Esgotados</option>
             </select>
           </label>
-
-          <button type="button" id="catalog-clear-filters" class="btn btn-ghost btn-sm catalog-clear-btn">
-            Limpar filtros
-          </button>
+          <button type="button" id="catalog-clear-filters" class="btn btn-ghost btn-sm">Limpar filtros</button>
         </div>
 
         <div id="catalog-form-card" class="card" data-admin-only hidden>
           <h3 id="catalog-form-title">Novo produto (Dados, Custos e Estoque)</h3>
-          <form id="catalog-form" noval
+          <form id="catalog-form" novalidate>
+            <div class="form-grid">
+              <label class="field"><span>Nome</span><input id="cat-nome" required></label>
+              <label class="field"><span>Categoria</span><input id="cat-categoria" list="category-list" placeholder="Ex.: Decoração" required></label>
+              <label class="field"><span>Material</span><input id="cat-material" placeholder="Ex.: PLA" required></label>
+              <label class="field"><span>Estoque (un.)</span><input type="number" id="cat-estoque" min="0" step="1"></label>
+              <label class="field"><span>Peso (g)</span><input type="number" id="cat-peso" min="0" step="0.01"></label>
+              <label class="field"><span>Preço do rolo de 1 kg (R$)</span><input type="number" id="cat-rolo" min="0" step="0.01" value="110"></label>
+              <label class="field"><span>Tempo de impressão (h)</span><input type="number" id="cat-horas" min="0" step="0.01"></label>
+              <label class="field"><span>Energia por hora (R$)</span><input type="number" id="cat-valor-hora-energia" min="0" step="0.01" value="1.50"></label>
+              <label class="field"><span>Extras (R$)</span><input type="number" id="cat-extras" min="0" step="0.01"></label>
+              <label class="field"><span>Taxa (%)</span><input type="number" id="cat-taxa" min="0" step="0.01"></label>
+              <label class="field"><span>Preço de venda (R$)</span><input type="number" id="cat-preco" min="0" step="0.01"></label>
+              <label class="field"><span>URL da imagem</span><input id="cat-imagem" placeholder="https://… ou imagens/peca.jpg"></label>
+              <label class="field span-3"><span>Descrição</span><textarea id="cat-descricao" rows="2"></textarea></label>
+            </div>
+            <datalist id="category-list"></datalist>
+            <div class="preview">
+              <div><span>Filamento</span><strong id="pv-filamento"></strong></div>
+              <div><span>Energia</span><strong id="pv-energia"></strong></div>
+              <div><span>Taxa</span><strong id="pv-taxa"></strong></div>
+              <div><span>Custo total</span><strong id="pv-custo"></strong></div>
+              <div><span>Lucro</span><strong id="pv-lucro"></strong></div>
+              <div><span>Margem</span><strong id="pv-margem"></strong></div>
+            </div>
+            <p id="catalog-error" class="form-error" role="alert" hidden></p>
+            <div class="actions">
+              <button type="submit" id="catalog-submit-btn" class="btn btn-primary">Salvar no catálogo</button>
+              <button type="button" id="catalog-reset" class="btn btn-ghost">Limpar</button>
+              <button type="button" id="catalog-cancel-edit" class="btn btn-secondary" hidden>Cancelar edição</button>
+            </div>
+          </form>
+        </div>
+
+        <p id="catalog-empty" class="muted center empty" hidden>Seu catálogo está vazio.</p>
+        <p id="catalog-no-results" class="muted center empty" hidden>Nenhum produto encontrado.</p>
+        <div id="catalog-grid" class="product-grid"></div>
+      </section>
+
+      <section id="tab-vendas" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <h2>Vendas</h2>
+          <button type="button" id="sync-counters-btn" class="btn btn-secondary btn-sm">Recalcular contadores</button>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-label">Faturamento</span><strong class="kpi-value" id="kpi-faturamento"></strong></div>
+          <div class="kpi"><span class="kpi-label">Custo</span><strong class="kpi-value" id="kpi-custo"></strong></div>
+          <div class="kpi"><span class="kpi-label">Lucro</span><strong class="kpi-value" id="kpi-lucro"></strong></div>
+          <div class="kpi"><span class="kpi-label">Margem</span><strong class="kpi-value" id="kpi-margem"></strong></div>
+        </div>
+        <div class="card">
+          <h3>Registrar venda</h3>
+          <form id="sale-form" novalidate>
+            <div class="form-grid">
+              <label class="field"><span>Produto</span><select id="sale-product-select"></select></label>
+              <label class="field"><span>Cliente</span><input id="sale-cliente"></label>
+              <label class="field"><span>Quantidade</span><input type="number" id="sale-qtd" min="1" step="1" value="1"></label>
+              <label class="field"><span>Preço unitário (R$)</span><input type="number" id="sale-preco" min="0" step="0.01"></label>
+              <label class="field"><span>Estoque atual</span><input id="sale-estoque-info" class="readonly-input" readonly value="—"></label>
+            </div>
+            <div class="preview">
+              <div><span>Total</span><strong id="pv-venda-total">R$ 0,00</strong></div>
+              <div><span>Custo</span><strong id="pv-venda-custo">R$ 0,00</strong></div>
+              <div><span>Lucro</span><strong id="pv-venda-lucro">R$ 0,00</strong></div>
+              <div><span>Estoque após</span><strong id="pv-venda-estoque">—</strong></div>
+            </div>
+            <p id="sale-error" class="form-error" role="alert" hidden></p>
+            <div class="actions">
+              <button type="submit" class="btn btn-primary">Registrar venda</button>
+              <button type="button" id="sale-reset" class="btn btn-ghost">Limpar</button>
+            </div>
+          </form>
+        </div>
+        <div class="card table-wrap">
+          <p id="sales-empty" class="muted center">Nenhuma venda registrada.</p>
+          <table class="table">
+            <thead><tr><th>Data</th><th>Cliente</th><th>Produto</th><th class="num">Qtd</th><th class="num">Custo</th><th class="num">Venda</th><th class="num">Lucro</th><th>Ação</th></tr></thead>
+            <tbody id="sales-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="app.js?v=21"></script>
+</body>
+</html>
