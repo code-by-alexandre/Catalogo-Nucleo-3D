@@ -64,7 +64,71 @@ function safeImageUrl(url) {
     return "";
   }
 }
+// Preencha os dados da loja. Campos vazios não aparecem no rodapé.
+const LOJA = {
+  "Prazo de produção": "",
+  "Pagamento": "",
+  "Entrega": "",
+  "Instagram": "", // só o usuário, sem @
+};
 
+/* ---------- Rodapé ---------- */
+const rodape = document.getElementById("store-info");
+for (const [titulo, valor] of Object.entries(LOJA)) {
+  if (!valor) continue;
+  const bloco = document.createElement("div");
+  const nome = document.createElement("strong");
+  nome.textContent = titulo;
+  const conteudo = document.createElement(titulo === "Instagram" ? "a" : "span");
+  conteudo.textContent = titulo === "Instagram" ? `@${valor}` : valor;
+  if (titulo === "Instagram") {
+    conteudo.href = `https://instagram.com/${encodeURIComponent(valor)}`;
+    conteudo.target = "_blank";
+    conteudo.rel = "noopener";
+  }
+  bloco.append(nome, conteudo);
+  rodape.append(bloco);
+}
+rodape.hidden = !rodape.children.length;
+
+/* ---------- Janela de detalhes ---------- */
+const grade = document.getElementById("catalog-grid");
+const janela = document.createElement("dialog");
+janela.className = "details";
+document.body.append(janela);
+
+function abrir(card) {
+  const copia = card.cloneNode(true);
+  copia.removeAttribute("tabindex");
+  copia.querySelectorAll(".metrics, .product-actions").forEach((el) => el.remove());
+  const fechar = document.createElement("button");
+  fechar.type = "button";
+  fechar.className = "btn btn-ghost btn-block";
+  fechar.textContent = "Fechar";
+  fechar.addEventListener("click", () => janela.close());
+  janela.replaceChildren(copia, fechar);
+  janela.showModal();
+  janela.scrollTop = 0;
+}
+
+grade.addEventListener("click", (e) => {
+  const card = e.target.closest(".product-card");
+  if (card && !e.target.closest("button, a")) abrir(card);
+});
+grade.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches(".product-card")) abrir(e.target);
+});
+// Permite abrir os detalhes pelo teclado
+new MutationObserver(() => grade.querySelectorAll(".product-card").forEach((c) => { c.tabIndex = 0; }))
+  .observe(grade, { childList: true });
+
+janela.addEventListener("click", (e) => {
+  if (e.target === janela) return janela.close(); // clique fora
+  const adicionar = e.target.closest("[data-add]");
+  if (!adicionar) return;
+  janela.close();
+  grade.querySelector(`[data-add="${CSS.escape(adicionar.dataset.add)}"]`)?.click();
+});
 const PLACEHOLDER = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#eaf0f7"/><text x="200" y="155" text-anchor="middle" font-family="sans-serif" fill="#5a6d82">Sem imagem</text></svg>');
 
