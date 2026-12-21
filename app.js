@@ -2,8 +2,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, collection, addDoc, setDoc, updateDoc, deleteDoc, doc,
-  increment, onSnapshot, runTransaction, serverTimestamp, writeBatch,
+  getFirestore, collection, setDoc, doc,
+  increment, onSnapshot, runTransaction, serverTimestamp, writeBatch, deleteField,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -25,6 +25,11 @@ const ADMIN_VISITS_DOC = doc(db, "metricas_admin", "acessos");
 const VISIT_KEY = "nucleo3d_visit_counted_v1";
 const ENERGIA_PADRAO = 1.5;
 const SEM_CATEGORIA = "Sem categoria";
+const COL_CUSTOS = "catalogo_custos_3d"; // privada: só o administrador lê
+// Seu número com 55 + DDD + número, só dígitos. Ex.: 5583999999999
+const WHATSAPP = "";
+const COST_FIELDS = ["peso", "precoRolo", "horas", "valorHoraEnergia", "extras", "taxaPct",
+  "custoFilamento", "custoEnergia", "custoTaxa", "custoTotal"];
 
 const $ = (id) => document.getElementById(id);
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -89,8 +94,8 @@ function calcular({ peso, precoRolo, horas, valorHoraEnergia, extras, taxaPct },
 }
 
 const state = {
-  user: null, vendas: [], vendasCarregadas: false, catalogo: [],
-  filters: { query: "", category: "", material: "", stock: "all" },
+  user: null, custos: {}, custosCarregados: false, unsubCustos: null, migrando: false, vendas: [], vendasCarregadas: false, catalogo: [],
+  filters: { query: "", category: "", material: "", stock: "all", sort: "recentes" },
   unsubVendas: null, unsubVisits: null, saving: false, editingId: null,
 };
 
@@ -164,6 +169,10 @@ onAuthStateChanged(auth, (user) => {
   state.user = user;
   state.unsubVendas?.();
   state.unsubVisits?.();
+  state.unsubCustos?.();
+  state.unsubCustos = null;
+  state.custos = {};
+  state.custosCarregados = false;
   state.unsubVendas = state.unsubVisits = null;
   state.vendas = [];
   state.vendasCarregadas = false;
@@ -178,6 +187,16 @@ onAuthStateChanged(auth, (user) => {
     collection(db, COL_VENDAS),
     (snap) => { state.vendas = sortDocs(snap); state.vendasCarregadas = true; renderVendas(); agendarSync(); },
     (err) => toast(`Erro ao carregar vendas: ${errText(err)}`, true));
+  state.unsubCustos = onSnapshot(
+    collection(db, COL_CUSTOS),
+    (snap) => {
+      state.custos = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+      state.custosCarregados = true;
+      renderCatalogo();
+      updateSalePreview();
+      migrarCustos();
+    },
+    (err) => toast(`Erro ao carregar custos (publique as novas regras): ${errText(err)}`, true));
   state.unsubVisits = onSnapshot(
     ADMIN_VISITS_DOC,
     (snap) => { $("admin-visits-count").textContent = fmtNum(snap.data()?.visitas); },
@@ -200,7 +219,41 @@ onSnapshot(collection(db, COL_CATALOGO), (snap) => {
   renderProductSelect();
   updateSalePreview();
   agendarSync();
+  migrarCustos();
 }, (err) => toast(`Erro ao carregar catálogo: ${errText(err)}`, true));
+
+const completo = (p) => ({ ...p, ...state.custos[p.id] });
+
+// Move os custos dos documentos públicos para a coleção privada
+async function migrarCustos() {
+  if (!state.user || !state.custosCarregados || state.migrando) return;
+  const antigos = state.catalogo.filter((p) => COST_FIELDS.some((k) => k in p)).slice(0, 200);
+  if (!antigos.length) return;
+  state.migrando = true;
+  try {
+    const batch = writeBatch(db);
+    for (const p of antigos) {
+      const presentes = COST_FIELDS.filter((k) => k in p);
+      batch.set(doc(db, COL_CUSTOS, p.id), Object.fromEntries(presentes.map((k) => [k, p[k]])), { merge: true });
+      batch.update(doc(db, COL_CATALOGO, p.id), Object.fromEntries(presentes.map((k) => [k, deleteField()])));
+    }
+    await batch.commit();
+    toast("Custos movidos para a área privada.");
+  } catch (err) {
+    toast(`Erro ao proteger os custos: ${errText(err)}`, true);
+  } finally {
+    state.migrando = false;
+  }
+}
+
+function botaoWhats(p, estoque, preco) {
+  if (!/^\d{12,13}$/.test(WHATSAPP)) return "";
+  const msg = estoque
+    ? `Olá! Quero pedir: ${p.nome} (${fmtMoney(preco)}).`
+    : `Olá! O item ${p.nome} está esgotado. Há previsão de reposição?`;
+  return `<a class="btn btn-whats" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}">
+    ${estoque ? "Pedir pelo WhatsApp" : "Consultar disponibilidade"}</a>`;
+}
 
 function fillSelect(id, key, values, allLabel) {
   const list = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -226,6 +279,15 @@ function renderCatalogo() {
     return normalize(`${p.nome} ${categoriaDe(p)} ${p.material} ${p.descricao}`).includes(normalize(q));
   });
 
+  const ordens = {
+    vendidos: (a, b) => int(b.vendidos) - int(a.vendidos),
+    menor: (a, b) => (Number(a.precoSugerido) || 0) - (Number(b.precoSugerido) || 0),
+    maior: (a, b) => (Number(b.precoSugerido) || 0) - (Number(a.precoSugerido) || 0),
+  };
+  if (ordens[state.filters.sort]) filtered.sort(ordens[state.filters.sort]);
+  const destaques = new Set(state.catalogo.filter((p) => int(p.vendidos) > 0)
+    .sort(ordens.vendidos).slice(0, 3).map((p) => p.id));
+
   $("catalog-empty").hidden = state.catalogo.length > 0;
   $("catalog-no-results").hidden = !state.catalogo.length || filtered.length > 0;
 
@@ -234,13 +296,14 @@ function renderCatalogo() {
     const vendidos = int(p.vendidos);
     const preco = Number(p.precoSugerido) || 0;
     let admin = "";
-    if (state.user) {
-      const custo = calcular(p, preco).custoTotal;
+    if (state.user && state.custosCarregados) {
+      const c = completo(p);
+      const custo = calcular(c, preco).custoTotal;
       const lucro = preco - custo;
       admin = `
         <div class="metrics">
-          <div><span>Peso</span><strong>${fmtNum(p.peso)} g</strong></div>
-          <div><span>Tempo</span><strong>${fmtNum(p.horas)} h</strong></div>
+          <div><span>Peso</span><strong>${fmtNum(c.peso)} g</strong></div>
+          <div><span>Tempo</span><strong>${fmtNum(c.horas)} h</strong></div>
           <div><span>Custo</span><strong>${fmtMoney(custo)}</strong></div>
           <div><span>Lucro</span><strong class="${lucro >= 0 ? "profit-pos" : "profit-neg"}">${fmtMoney(lucro)}</strong></div>
         </div>
@@ -256,12 +319,14 @@ function renderCatalogo() {
           <span class="tag">${esc(categoriaDe(p))}</span>
           <span class="stock-badge ${estoque ? "" : "out"}">${estoque ? `${estoque} un.` : "Esgotado"}</span>
           <span class="sold-badge">🛒 ${vendidos} ${vendidos === 1 ? "vendido" : "vendidos"}</span>
+          ${destaques.has(p.id) ? '<span class="hot-badge">🔥 Mais vendido</span>' : ""}
         </div>
         <div class="product-body">
           <h3 class="product-title">${esc(p.nome || "Sem nome")}</h3>
           <span class="muted">Material: ${esc(p.material || "—")}</span>
           <p class="product-desc">${esc(p.descricao)}</p>
           <div class="product-price">${fmtMoney(preco)}</div>
+          ${botaoWhats(p, estoque, preco)}
           ${admin}
         </div>
       </article>`;
@@ -272,11 +337,12 @@ function renderCatalogo() {
 }
 
 for (const [id, key, event] of [["catalog-search", "query", "input"], ["catalog-category-filter", "category", "change"],
-  ["catalog-material-filter", "material", "change"], ["catalog-stock-filter", "stock", "change"]]) {
+  ["catalog-material-filter", "material", "change"], ["catalog-stock-filter", "stock", "change"], ["catalog-sort", "sort", "change"]]) {
   $(id).addEventListener(event, (e) => { state.filters[key] = e.target.value; renderCatalogo(); });
 }
 $("catalog-clear-filters").addEventListener("click", () => {
-  state.filters = { query: "", category: "", material: "", stock: "all" };
+  state.filters = { query: "", category: "", material: "", stock: "all", sort: "recentes" };
+  $("catalog-sort").value = "recentes";
   $("catalog-search").value = $("catalog-category-filter").value = $("catalog-material-filter").value = "";
   $("catalog-stock-filter").value = "all";
   renderCatalogo();
@@ -289,7 +355,10 @@ $("catalog-grid").addEventListener("click", async (e) => {
   if (btn.dataset.action === "edit") return startEdit(p);
   if (!confirm(`Excluir "${p.nome}" do catálogo?`)) return;
   try {
-    await deleteDoc(doc(db, COL_CATALOGO, p.id));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, COL_CATALOGO, p.id));
+    batch.delete(doc(db, COL_CUSTOS, p.id));
+    await batch.commit();
     if (state.editingId === p.id) exitEditMode();
     toast("Produto removido.");
   } catch (err) {
@@ -320,7 +389,9 @@ function updatePreview() {
   $("pv-lucro").className = $("pv-margem").className = r.lucro >= 0 ? "profit-pos" : "profit-neg";
 }
 
-function startEdit(p) {
+function startEdit(produto) {
+  if (!state.custosCarregados) return toast("Os custos ainda não foram carregados.", true);
+  const p = completo(produto);
   state.editingId = p.id;
   for (const [key, id] of Object.entries(FIELDS)) $(id).value = p[key] ?? $(id).defaultValue;
   $("catalog-form-title").textContent = `Editando: ${p.nome}`;
@@ -348,20 +419,24 @@ $("catalog-reset").addEventListener("click", exitEditMode);
 $("catalog-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (state.saving || !state.user) return;
+  if (!state.custosCarregados) return showError("catalog-error", "Os custos ainda não foram carregados.");
   const f = readForm();
   if (!f.nome || !f.categoria || !f.material) return showError("catalog-error", "Preencha nome, categoria e material.");
   if (Object.values(f).some((v) => typeof v === "number" && v < 0)) return showError("catalog-error", "Não use valores negativos.");
   if (f.imagem && !safeImageUrl(f.imagem)) return showError("catalog-error", "URL de imagem inválida.");
 
   const { custoFilamento, custoEnergia, custoTaxa, custoTotal } = calcular(f, f.precoSugerido);
-  const payload = { ...f, estoque: int(f.estoque), custoFilamento, custoEnergia, custoTaxa, custoTotal };
+  const tudo = { ...f, estoque: int(f.estoque), custoFilamento, custoEnergia, custoTaxa, custoTotal };
+  const privado = Object.fromEntries(COST_FIELDS.map((k) => [k, tudo[k]]));
+  const publico = Object.fromEntries(Object.entries(tudo).filter(([k]) => !COST_FIELDS.includes(k)));
   state.saving = true;
   try {
-    if (state.editingId) {
-      await updateDoc(doc(db, COL_CATALOGO, state.editingId), { ...payload, updatedAt: serverTimestamp() });
-    } else {
-      await addDoc(collection(db, COL_CATALOGO), { ...payload, vendidos: 0, uid: state.user.uid, createdAt: serverTimestamp() });
-    }
+    const batch = writeBatch(db);
+    const ref = state.editingId ? doc(db, COL_CATALOGO, state.editingId) : doc(collection(db, COL_CATALOGO));
+    if (state.editingId) batch.update(ref, { ...publico, updatedAt: serverTimestamp() });
+    else batch.set(ref, { ...publico, vendidos: 0, createdAt: serverTimestamp() });
+    batch.set(doc(db, COL_CUSTOS, ref.id), privado);
+    await batch.commit();
     toast("Produto salvo!");
     exitEditMode();
   } catch (err) {
@@ -386,7 +461,7 @@ function updateSalePreview() {
   const qtd = int(readNum("sale-qtd"));
   const preco = readNum("sale-preco");
   const total = p ? preco * qtd : 0;
-  const custo = p ? calcular(p, preco).custoTotal * qtd : 0;
+  const custo = p ? calcular(completo(p), preco).custoTotal * qtd : 0;
   $("sale-estoque-info").value = p ? `${int(p.estoque)} un.` : "—";
   $("pv-venda-total").textContent = fmtMoney(total);
   $("pv-venda-custo").textContent = fmtMoney(custo);
@@ -416,15 +491,17 @@ $("sale-form").addEventListener("submit", async (e) => {
   if (!p || !cliente || !Number.isInteger(quantidade) || quantidade < 1 || preco <= 0) {
     return showError("sale-error", "Informe produto, cliente, quantidade inteira e preço.");
   }
+  if (!state.custosCarregados) return showError("sale-error", "Os custos ainda não foram carregados.");
   state.saving = true;
   try {
     const productRef = doc(db, COL_CATALOGO, p.id);
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(productRef);
       if (!snap.exists()) throw new Error("Produto não encontrado.");
+      const custos = await tx.get(doc(db, COL_CUSTOS, p.id));
       const data = snap.data();
       if (int(data.estoque) < quantidade) throw new Error("Estoque insuficiente.");
-      const custoTotal = calcular(data, preco).custoTotal * quantidade;
+      const custoTotal = calcular({ ...data, ...custos.data() }, preco).custoTotal * quantidade;
       const total = preco * quantidade;
       tx.update(productRef, { estoque: int(data.estoque) - quantidade, vendidos: increment(quantidade) });
       tx.set(doc(collection(db, COL_VENDAS)), {
