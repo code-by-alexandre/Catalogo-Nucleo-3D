@@ -27,7 +27,7 @@ const ENERGIA_PADRAO = 1.5;
 const SEM_CATEGORIA = "Sem categoria";
 const COL_CUSTOS = "catalogo_custos_3d"; // privada: só o administrador lê
 // Seu número com 55 + DDD + número, só dígitos. Ex.: 5583999999999
-const WHATSAPP = "";
+const WHATSAPP = "5583993182508";
 const COST_FIELDS = ["peso", "precoRolo", "horas", "valorHoraEnergia", "extras", "taxaPct",
   "custoFilamento", "custoEnergia", "custoTaxa", "custoTotal"];
 
