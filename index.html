@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
   <meta name="description" content="Gestão de custos, vendas, catálogo e estoque para impressão 3D." />
-  <title>Gestão 3D — Catálogo </title>
+  <title>Gestão 3D — Custos, Vendas, Catálogo e Estoque</title>
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest" />
@@ -467,7 +467,7 @@
 
           <form id="config-form" novalidate>
             <fieldset class="group">
-              <legend>Dados do negócio (aparecem nos PDFs)</legend>
+              <legend>Dados do negócio (PDFs e catálogo)</legend>
               <div class="form-grid">
                 <label class="field span-2">
                   <span>Nome do negócio</span>
@@ -480,6 +480,10 @@
                 <label class="field span-3">
                   <span>Contato (telefone, Instagram, e-mail…)</span>
                   <input type="text" id="cfg-contato" placeholder="Ex: (83) 99999-9999 · @studiolayer3d" />
+                </label>
+                <label class="field span-3">
+                  <span>WhatsApp para pedidos (com DDD) — mostra o botão “Pedir pelo WhatsApp” no catálogo</span>
+                  <input type="tel" id="cfg-whatsapp" inputmode="tel" autocomplete="off" placeholder="Ex: (83) 99999-9999" />
                 </label>
               </div>
             </fieldset>
