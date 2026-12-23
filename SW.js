@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE_APP = `nucleo3d-app-${CACHE_VERSION}`;
 const CACHE_CDN = `nucleo3d-cdn-${CACHE_VERSION}`;
 
@@ -9,20 +9,20 @@ const APP_SHELL = [
   "./app.js",
   "./extras.js",
   "./manifest.webmanifest",
-  "./store-logo.png",
-  "./icon-192.png",
-  "./icon-512.png",
 ];
 
+const OPTIONAL_ASSETS = ["./store-logo.png", "./icon-192.png", "./icon-512.png"];
 const CDN_HOSTS = ["www.gstatic.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_APP)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL);
+        await Promise.allSettled(OPTIONAL_ASSETS.map((asset) => cache.add(asset)));
+      })
       .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
   );
 });
 
