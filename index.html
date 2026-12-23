@@ -4,545 +4,376 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
-  <meta name="description" content="Catálogo - Núcleo 3D" />
-  <title>Gestão 3D — Catálogo - Núcleo 3D</title>
+  <meta name="description" content="Núcleo 3D — Sua ideia no centro. Catálogo público e gestão de impressão 3D." />
+  <title>Núcleo 3D — Catálogo e Gestão</title>
 
-  <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" type="image/png" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="store-logo.png" />
+  <link rel="apple-touch-icon" href="store-logo.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Gestão 3D" />
+  <meta name="apple-mobile-web-app-title" content="Núcleo 3D" />
 
   <link rel="stylesheet" href="style.css" />
 
-  <!-- Bibliotecas via CDN (executam antes do app.js, que é um módulo) -->
   <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
-<body>
+<body class="public-mode">
 
-  <!-- ===================== TELA DE LOGIN ===================== -->
-  <main id="login-screen" class="login-screen" hidden>
+  <header class="app-header">
+    <div class="brand">
+      <img src="store-logo.png" alt="Logo Núcleo 3D" class="brand-logo" />
+      <div>
+        <h1>Núcleo 3D</h1>
+        <span class="muted small">Sua ideia no centro.</span>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Seções">
+      <button class="tab active" role="tab" data-tab="catalogo" aria-selected="true">🧩 Catálogo</button>
+      <button class="tab admin-only" role="tab" data-tab="vendas" aria-selected="false" hidden>📊 Vendas</button>
+      <button class="tab admin-only" role="tab" data-tab="estoque" aria-selected="false" hidden>🧵 Estoque</button>
+      <button class="tab admin-only" role="tab" data-tab="config" aria-selected="false" hidden>⚙️ Configurações</button>
+    </nav>
+
+    <div class="user-box">
+      <button id="cart-toggle-btn" class="btn btn-secondary btn-sm" type="button">🛒 Carrinho (<span id="cart-count">0</span>)</button>
+      <button id="install-btn" class="btn btn-secondary btn-sm" hidden>⬇ Instalar</button>
+      <span id="user-email" class="muted user-email" hidden></span>
+      <button id="open-login-btn" class="btn btn-ghost btn-sm" type="button">Área ADM</button>
+      <button id="logout-btn" class="btn btn-ghost btn-sm" type="button" hidden>Sair</button>
+    </div>
+  </header>
+
+  <section class="store-hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="pill">Impressão 3D Sob Medida · João Pessoa - PB</span>
+        <h2>Peças personalizadas, utilitárias e decorativas com acabamento de precisão</h2>
+        <p class="muted">
+          Prazo estimado de finalização: <strong id="store-prazo-text">3 a 7 dias úteis</strong> (varia conforme volume, fila de impressão e personalização).
+        </p>
+      </div>
+      <div class="public-metrics" aria-label="Indicadores"></div>
+    </div>
+  </section>
+
+  <!-- Modal de Login ADM -->
+  <dialog id="login-modal" class="modal-card">
     <form id="login-form" class="login-card" novalidate>
       <div class="brand brand-lg">
-        <span class="brand-icon" aria-hidden="true">⬢</span>
-        <h1>Gestão 3D</h1>
+        <img src="store-logo.png" alt="Logo Núcleo 3D" class="brand-logo" />
+        <h1>Acesso ADM</h1>
       </div>
-      <p class="muted center">Acesse com seu e-mail e senha para continuar.</p>
-
+      <p class="muted center">Entre para gerenciar vendas, estoque e configurações.</p>
       <label class="field">
         <span>E-mail</span>
-        <input type="email" id="login-email" autocomplete="username" placeholder="voce@email.com" required />
+        <input type="email" id="login-email" autocomplete="username" required />
       </label>
-
       <label class="field">
         <span>Senha</span>
-        <input type="password" id="login-password" autocomplete="current-password" placeholder="••••••••" required />
+        <input type="password" id="login-password" autocomplete="current-password" required />
       </label>
-
       <p id="login-error" class="form-error" role="alert" hidden></p>
-
-      <button type="submit" id="login-btn" class="btn btn-primary btn-block">Entrar</button>
+      <div class="actions">
+        <button type="submit" id="login-btn" class="btn btn-primary btn-block">Entrar</button>
+        <button type="button" id="close-login-btn" class="btn btn-ghost btn-block">Cancelar</button>
+      </div>
     </form>
+  </dialog>
+
+  <!-- Gaveta do Carrinho -->
+  <aside id="cart-drawer" class="cart-drawer" hidden aria-label="Carrinho de compras">
+    <div class="cart-head">
+      <h3>Seu Carrinho</h3>
+      <button type="button" id="cart-close" class="btn btn-ghost btn-sm">✕</button>
+    </div>
+    <div id="cart-items" class="cart-items"></div>
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>Total estimado</span>
+        <strong id="cart-total">R$ 0,00</strong>
+      </div>
+      <p class="muted small">Prazo de produção: <span id="cart-prazo">3 a 7 dias úteis</span>.</p>
+      <a id="cart-send" class="btn btn-whatsapp btn-block" href="#" target="_blank" rel="noopener noreferrer">💬 Finalizar pedido no WhatsApp</a>
+      <button type="button" id="cart-clear" class="btn btn-ghost btn-sm btn-block">Limpar carrinho</button>
+    </div>
+  </aside>
+
+  <main class="container">
+    <!-- CATÁLOGO PÚBLICO -->
+    <section id="tab-catalogo" class="tab-panel active" role="tabpanel">
+      <div class="section-head">
+        <h2>Catálogo de Produtos</h2>
+        <div class="filter-actions">
+          <input type="search" id="cat-busca" placeholder="Buscar peça ou material…" />
+          <button id="vitrine-btn" class="btn btn-secondary admin-only" aria-pressed="false" hidden>🖼️ Modo Vitrine</button>
+        </div>
+      </div>
+
+      <div id="catalog-form-card" class="card admin-only" hidden>
+        <h3 id="cat-form-title">Novo produto</h3>
+        <form id="catalog-form" novalidate>
+          <div class="form-grid">
+            <label class="field span-2"><span>Nome do modelo</span><input type="text" id="cat-nome" required /></label>
+            <label class="field"><span>Material / Categoria</span><input type="text" id="cat-material" required /></label>
+            <label class="field"><span>Peso padrão (g)</span><input type="number" id="cat-peso" min="0" step="any" value="0" required /></label>
+            <label class="field"><span>Tempo padrão (horas)</span><input type="number" id="cat-horas" min="0" step="any" value="0" required /></label>
+            <label class="field"><span>Preço de venda (R$)</span><input type="number" id="cat-preco" min="0" step="any" value="0" required /></label>
+            <label class="field span-3"><span>URL da imagem</span><input type="url" id="cat-imagem" placeholder="https://…/foto.jpg" /></label>
+            <label class="field span-3"><span>Descrição / Dimensões</span><textarea id="cat-descricao" rows="3"></textarea></label>
+          </div>
+          <p id="catalog-error" class="form-error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" id="cat-submit" class="btn btn-primary">Salvar no catálogo</button>
+            <button type="button" id="cat-cancel" class="btn btn-ghost" hidden>Cancelar edição</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="catalog-grid" class="product-grid"></div>
+      <p id="catalog-empty" class="muted center empty" hidden>Nenhum produto encontrado.</p>
+    </section>
+
+    <!-- VENDAS (ADM) -->
+    <section id="tab-vendas" class="tab-panel admin-only" role="tabpanel" hidden>
+      <div class="card filters">
+        <label class="field">
+          <span>Período</span>
+          <select id="flt-periodo">
+            <option value="todos">Todo o período</option>
+            <option value="mes">Mês atual</option>
+            <option value="30d">Últimos 30 dias</option>
+            <option value="mes_passado">Mês passado</option>
+            <option value="ano">Ano atual</option>
+            <option value="custom">Personalizado…</option>
+          </select>
+        </label>
+        <div id="flt-custom" class="flt-custom" hidden>
+          <label class="field"><span>De</span><input type="date" id="flt-de" /></label>
+          <label class="field"><span>Até</span><input type="date" id="flt-ate" /></label>
+        </div>
+        <label class="field">
+          <span>Status</span>
+          <select id="flt-status">
+            <option value="">Todos</option>
+            <option value="orcamento">Orçamento</option>
+            <option value="producao">Em produção</option>
+            <option value="entregue">Entregue</option>
+            <option value="pago">Pago</option>
+          </select>
+        </label>
+        <label class="field grow">
+          <span>Buscar (produto ou cliente)</span>
+          <input type="search" id="flt-busca" placeholder="Ex: vaso, Maria…" />
+        </label>
+        <div class="filter-actions">
+          <button type="button" id="flt-clear" class="btn btn-ghost">Limpar</button>
+          <button type="button" id="export-csv-btn" class="btn btn-secondary">⬇ Exportar CSV</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <article class="kpi"><span class="kpi-label">Faturamento Total</span><strong class="kpi-value" id="kpi-faturamento">R$ 0,00</strong></article>
+        <article class="kpi"><span class="kpi-label">Custo Total</span><strong class="kpi-value" id="kpi-custo">R$ 0,00</strong></article>
+        <article class="kpi"><span class="kpi-label">Lucro Líquido</span><strong class="kpi-value" id="kpi-lucro">R$ 0,00</strong></article>
+        <article class="kpi"><span class="kpi-label">Margem Média</span><strong class="kpi-value" id="kpi-margem">0,0%</strong></article>
+        <article class="kpi"><span class="kpi-label">A receber</span><strong class="kpi-value" id="kpi-receber">R$ 0,00</strong></article>
+      </div>
+
+      <div class="card" id="sale-card">
+        <h2 id="sale-form-title">Registrar Impressão / Venda</h2>
+        <div id="sale-edit-banner" class="banner" hidden>
+          <span id="sale-edit-text">Editando registro.</span>
+          <button type="button" id="sale-cancel-edit" class="btn btn-ghost btn-sm">Cancelar edição</button>
+        </div>
+        <form id="sale-form" novalidate>
+          <fieldset class="group">
+            <legend>Peça e cliente</legend>
+            <div class="form-grid">
+              <label class="field"><span>Produto do catálogo</span><select id="sale-product-select"><option value="">— Manual —</option></select></label>
+              <label class="field"><span>Rolo de filamento</span><select id="sale-rolo-select"><option value="">— Sem baixa —</option></select></label>
+              <label class="field">
+                <span>Status</span>
+                <select id="sale-status">
+                  <option value="orcamento">Orçamento</option>
+                  <option value="producao">Em produção</option>
+                  <option value="entregue">Entregue</option>
+                  <option value="pago" selected>Pago</option>
+                </select>
+              </label>
+              <label class="field span-2"><span>Nome do produto</span><input type="text" id="sale-nome" required /></label>
+              <label class="field"><span>Cliente</span><input type="text" id="sale-cliente" /></label>
+              <label class="field"><span>Quantidade (un.)</span><input type="number" id="sale-qtd" min="1" step="1" value="1" required /></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>Produção (por unidade)</legend>
+            <div class="form-grid">
+              <label class="field"><span>Peso fatiado (g)</span><input type="number" id="sale-peso" min="0" step="any" value="0" required /></label>
+              <label class="field"><span>Tempo (horas)</span><input type="number" id="sale-horas" min="0" step="any" value="0" required /></label>
+              <label class="field"><span>Valor do rolo 1 kg (R$)</span><input type="number" id="sale-rolo" min="0" step="any" value="110" required /></label>
+              <label class="field"><span>Perda / desperdício (%)</span><input type="number" id="sale-perda" min="0" step="any" value="5" /></label>
+              <label class="field"><span>Consumo (W)</span><input type="number" id="sale-watts" min="0" step="any" value="150" required /></label>
+              <label class="field"><span>Tarifa (R$/kWh)</span><input type="number" id="sale-tarifa" min="0" step="any" value="0.95" required /></label>
+              <label class="field"><span>Depreciação + manutenção (R$/h)</span><input type="number" id="sale-deprec" min="0" step="any" value="1.5" /></label>
+              <label class="field"><span>Custos extras fixos (R$)</span><input type="number" id="sale-extras" min="0" step="any" value="0" /></label>
+              <label class="field"><span>Mão de obra (R$)</span><input type="number" id="sale-maoobra" min="0" step="any" value="0" /></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>Venda e margem</legend>
+            <div class="form-grid">
+              <label class="field"><span>Taxa marketplace (%)</span><input type="number" id="sale-taxa" min="0" max="100" step="any" value="0" /></label>
+              <label class="field"><span>Margem-alvo (%)</span><input type="number" id="sale-margem" min="0" max="99" step="any" value="40" /></label>
+              <label class="field"><span>Preço de venda un. (R$)</span><input type="number" id="sale-preco" min="0" step="any" value="0" required /></label>
+            </div>
+          </fieldset>
+
+          <div class="preview" aria-live="polite">
+            <div><span>Filamento</span><strong id="pv-filamento">R$ 0,00</strong></div>
+            <div><span>Energia</span><strong id="pv-energia">R$ 0,00</strong></div>
+            <div><span>Deprec/Extras/Mão obra</span><strong id="pv-outros">R$ 0,00</strong></div>
+            <div><span>Taxa</span><strong id="pv-taxa">R$ 0,00</strong></div>
+            <div><span>Custo total</span><strong id="pv-custo">R$ 0,00</strong></div>
+            <div><span>Receita</span><strong id="pv-receita">R$ 0,00</strong></div>
+            <div><span>Lucro líquido</span><strong id="pv-lucro">R$ 0,00</strong></div>
+            <div><span>Margem</span><strong id="pv-margem">0,0%</strong></div>
+            <div><span>Gramas</span><strong id="pv-gramas">0 g</strong></div>
+          </div>
+
+          <div class="suggest">
+            <div>
+              <span class="muted small">Preço sugerido por unidade (margem-alvo + taxa)</span>
+              <strong id="pv-sugerido">—</strong>
+            </div>
+            <button type="button" id="use-suggested" class="btn btn-secondary btn-sm">Usar preço sugerido</button>
+          </div>
+
+          <p id="sale-error" class="form-error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" id="sale-submit" class="btn btn-primary">Registrar venda</button>
+            <button type="button" id="sale-reset" class="btn btn-ghost">Limpar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="chart-grid">
+        <div class="card"><h3>Faturamento e lucro por mês</h3><div class="chart-box"><canvas id="chart-monthly"></canvas></div></div>
+        <div class="card"><h3>Lucro por produto (top 8)</h3><div class="chart-box"><canvas id="chart-products"></canvas></div></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>Histórico</h2>
+          <label class="inline-field">
+            <span class="muted small">Por página</span>
+            <select id="page-size"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Data</th><th>Produto</th><th>Status</th>
+                <th class="num">Filamento</th><th class="num">Energia</th><th class="num">Extras/Taxas</th>
+                <th class="num">Custo</th><th class="num">Venda</th><th class="num">Lucro</th><th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="sales-body"></tbody>
+          </table>
+        </div>
+        <p id="sales-empty" class="muted center empty" hidden>Nenhuma venda encontrada.</p>
+        <div class="pager">
+          <span id="page-info" class="muted small"></span>
+          <div class="pager-btns">
+            <button type="button" id="page-prev" class="btn btn-ghost btn-sm">← Anterior</button>
+            <button type="button" id="page-next" class="btn btn-ghost btn-sm">Próxima →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ESTOQUE (ADM) -->
+    <section id="tab-estoque" class="tab-panel admin-only" role="tabpanel" hidden>
+      <div class="card">
+        <h3 id="stk-form-title">Novo rolo</h3>
+        <form id="stock-form" novalidate>
+          <div class="form-grid">
+            <label class="field span-2"><span>Nome / Cor</span><input type="text" id="stk-nome" required /></label>
+            <label class="field"><span>Material</span><input type="text" id="stk-material" required /></label>
+            <label class="field"><span>Peso inicial (g)</span><input type="number" id="stk-peso" min="1" step="any" value="1000" required /></label>
+            <label class="field"><span>Preço pago (R$)</span><input type="number" id="stk-preco" min="0" step="any" value="110" required /></label>
+            <label class="field"><span>Restante (g)</span><input type="number" id="stk-restante" min="0" step="any" placeholder="Opcional" /></label>
+          </div>
+          <p id="stock-error" class="form-error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" id="stk-submit" class="btn btn-primary">Salvar rolo</button>
+            <button type="button" id="stk-cancel" class="btn btn-ghost" hidden>Cancelar edição</button>
+          </div>
+        </form>
+      </div>
+      <div id="stock-grid" class="stock-grid"></div>
+      <p id="stock-empty" class="muted center empty" hidden>Nenhum rolo cadastrado.</p>
+    </section>
+
+    <!-- CONFIGURAÇÕES (ADM) -->
+    <section id="tab-config" class="tab-panel admin-only" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Configurações da Núcleo 3D</h2>
+        <form id="config-form" novalidate>
+          <fieldset class="group">
+            <legend>Identidade e prazo da loja</legend>
+            <div class="form-grid">
+              <label class="field span-2"><span>Nome do negócio</span><input type="text" id="cfg-nome" placeholder="Núcleo 3D" /></label>
+              <label class="field"><span>Validade orçamento (dias)</span><input type="number" id="cfg-validade" min="1" step="1" value="7" /></label>
+              <label class="field span-2"><span>Prazo de finalização do pedido</span><input type="text" id="cfg-prazo" placeholder="Ex: 3 a 7 dias úteis" /></label>
+              <label class="field"><span>Instagram (sem @)</span><input type="text" id="cfg-instagram" placeholder="onucleo_3d" /></label>
+              <label class="field span-2"><span>Contato</span><input type="text" id="cfg-contato" /></label>
+              <label class="field"><span>WhatsApp (com DDD)</span><input type="tel" id="cfg-whatsapp" /></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>Padrões de custo por usuário</legend>
+            <div class="form-grid">
+              <label class="field"><span>Valor rolo 1 kg (R$)</span><input type="number" id="cfg-rolo" min="0" step="any" value="110" /></label>
+              <label class="field"><span>Perda / desperdício (%)</span><input type="number" id="cfg-perda" min="0" step="any" value="5" /></label>
+              <label class="field"><span>Consumo (W)</span><input type="number" id="cfg-watts" min="0" step="any" value="150" /></label>
+              <label class="field"><span>Tarifa (R$/kWh)</span><input type="number" id="cfg-tarifa" min="0" step="any" value="0.95" /></label>
+              <label class="field"><span>Depreciação + manutenção (R$/h)</span><input type="number" id="cfg-deprec" min="0" step="any" value="1.5" /></label>
+              <label class="field"><span>Custos extras (R$)</span><input type="number" id="cfg-extras" min="0" step="any" value="0" /></label>
+              <label class="field"><span>Mão de obra (R$)</span><input type="number" id="cfg-maoobra" min="0" step="any" value="0" /></label>
+              <label class="field"><span>Taxa marketplace (%)</span><input type="number" id="cfg-taxa" min="0" max="100" step="any" value="0" /></label>
+              <label class="field"><span>Margem-alvo (%)</span><input type="number" id="cfg-margem" min="0" max="99" step="any" value="40" /></label>
+            </div>
+          </fieldset>
+          <p id="config-error" class="form-error" role="alert" hidden></p>
+          <div class="actions"><button type="submit" id="cfg-save" class="btn btn-primary">Salvar configurações</button></div>
+        </form>
+      </div>
+    </section>
   </main>
 
-  <!-- ===================== APLICAÇÃO ===================== -->
-  <div id="app" hidden>
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-icon" aria-hidden="true">⬢</span>
-        <h1>Gestão 3D</h1>
+  <footer class="store-footer">
+    <div class="container">
+      <div class="footer-brand">
+        <img src="store-logo.png" alt="Logo Núcleo 3D" class="brand-logo" />
+        <div>
+          <strong>Núcleo 3D</strong>
+          <p class="muted small">Sua ideia no centro. Peças sob medida em impressão 3D.</p>
+        </div>
       </div>
-
-      <nav class="tabs" role="tablist" aria-label="Seções">
-        <button class="tab active" role="tab" data-tab="vendas" aria-selected="true">📊 Vendas</button>
-        <button class="tab" role="tab" data-tab="catalogo" aria-selected="false">🧩 Catálogo</button>
-        <button class="tab" role="tab" data-tab="estoque" aria-selected="false">🧵 Estoque</button>
-        <button class="tab" role="tab" data-tab="config" aria-selected="false">⚙️ Configurações</button>
-      </nav>
-
-      <div class="user-box">
-        <button id="install-btn" class="btn btn-secondary btn-sm" hidden>⬇ Instalar app</button>
-        <span id="user-email" class="muted user-email"></span>
-        <button id="logout-btn" class="btn btn-ghost">Sair</button>
-      </div>
-    </header>
-
-    <main class="container">
-
-      <!-- ====================== ABA 1: VENDAS ====================== -->
-      <section id="tab-vendas" class="tab-panel active" role="tabpanel">
-
-        <!-- Filtros (afetam KPIs, gráficos, histórico e CSV) -->
-        <div class="card filters">
-          <label class="field">
-            <span>Período</span>
-            <select id="flt-periodo">
-              <option value="todos">Todo o período</option>
-              <option value="mes">Mês atual</option>
-              <option value="30d">Últimos 30 dias</option>
-              <option value="mes_passado">Mês passado</option>
-              <option value="ano">Ano atual</option>
-              <option value="custom">Personalizado…</option>
-            </select>
-          </label>
-
-          <div id="flt-custom" class="flt-custom" hidden>
-            <label class="field"><span>De</span><input type="date" id="flt-de" /></label>
-            <label class="field"><span>Até</span><input type="date" id="flt-ate" /></label>
-          </div>
-
-          <label class="field">
-            <span>Status</span>
-            <select id="flt-status">
-              <option value="">Todos</option>
-              <option value="orcamento">Orçamento</option>
-              <option value="producao">Em produção</option>
-              <option value="entregue">Entregue</option>
-              <option value="pago">Pago</option>
-            </select>
-          </label>
-
-          <label class="field grow">
-            <span>Buscar (produto ou cliente)</span>
-            <input type="search" id="flt-busca" placeholder="Ex: vaso, Maria…" />
-          </label>
-
-          <div class="filter-actions">
-            <button type="button" id="flt-clear" class="btn btn-ghost">Limpar</button>
-            <button type="button" id="export-csv-btn" class="btn btn-secondary">⬇ Exportar CSV</button>
-          </div>
-        </div>
-
-        <!-- KPIs -->
-        <div class="kpi-grid">
-          <article class="kpi">
-            <span class="kpi-label">Faturamento Total</span>
-            <strong class="kpi-value" id="kpi-faturamento">R$ 0,00</strong>
-          </article>
-          <article class="kpi">
-            <span class="kpi-label">Custo Total de Produção</span>
-            <strong class="kpi-value" id="kpi-custo">R$ 0,00</strong>
-          </article>
-          <article class="kpi">
-            <span class="kpi-label">Lucro Líquido</span>
-            <strong class="kpi-value" id="kpi-lucro">R$ 0,00</strong>
-          </article>
-          <article class="kpi">
-            <span class="kpi-label">Margem de Lucro Média</span>
-            <strong class="kpi-value" id="kpi-margem">0,0%</strong>
-          </article>
-          <article class="kpi">
-            <span class="kpi-label">A receber</span>
-            <strong class="kpi-value" id="kpi-receber">R$ 0,00</strong>
-          </article>
-        </div>
-        <p class="muted small kpi-hint">Os indicadores consideram o filtro atual e não incluem orçamentos. “A receber” soma pedidos em produção ou entregues ainda não pagos.</p>
-
-        <!-- Formulário de venda -->
-        <div class="card" id="sale-card">
-          <h2 id="sale-form-title">Registrar Impressão / Venda</h2>
-
-          <div id="sale-edit-banner" class="banner" hidden>
-            <span id="sale-edit-text">Editando um registro existente.</span>
-            <button type="button" id="sale-cancel-edit" class="btn btn-ghost btn-sm">Cancelar edição</button>
-          </div>
-
-          <form id="sale-form" novalidate>
-
-            <fieldset class="group">
-              <legend>Peça e cliente</legend>
-              <div class="form-grid">
-                <label class="field">
-                  <span>Produto do catálogo (opcional)</span>
-                  <select id="sale-product-select"><option value="">— Digitar manualmente —</option></select>
-                </label>
-
-                <label class="field">
-                  <span>Rolo de filamento usado (opcional)</span>
-                  <select id="sale-rolo-select"><option value="">— Sem baixa de estoque —</option></select>
-                </label>
-
-                <label class="field">
-                  <span>Status</span>
-                  <select id="sale-status">
-                    <option value="orcamento">Orçamento</option>
-                    <option value="producao">Em produção</option>
-                    <option value="entregue">Entregue</option>
-                    <option value="pago" selected>Pago</option>
-                  </select>
-                </label>
-
-                <label class="field span-2">
-                  <span>Nome do produto</span>
-                  <input type="text" id="sale-nome" placeholder="Ex: Vaso Geométrico" required />
-                </label>
-
-                <label class="field">
-                  <span>Cliente (opcional)</span>
-                  <input type="text" id="sale-cliente" placeholder="Nome do cliente" />
-                </label>
-
-                <label class="field">
-                  <span>Quantidade (un.)</span>
-                  <input type="number" id="sale-qtd" min="1" step="1" value="1" required />
-                </label>
-              </div>
-            </fieldset>
-
-            <fieldset class="group">
-              <legend>Produção (valores por unidade)</legend>
-              <div class="form-grid">
-                <label class="field">
-                  <span>Peso fatiado (g)</span>
-                  <input type="number" id="sale-peso" min="0" step="any" value="0" required />
-                </label>
-
-                <label class="field">
-                  <span>Tempo de impressão (horas)</span>
-                  <input type="number" id="sale-horas" min="0" step="any" value="0" required />
-                </label>
-
-                <label class="field">
-                  <span>Valor do rolo de 1 kg (R$)</span>
-                  <input type="number" id="sale-rolo" min="0" step="any" value="110.00" required />
-                </label>
-
-                <label class="field">
-                  <span>Perda / desperdício de filamento (%)</span>
-                  <input type="number" id="sale-perda" min="0" step="any" value="0" />
-                </label>
-
-                <label class="field">
-                  <span>Consumo da impressora (W)</span>
-                  <input type="number" id="sale-watts" min="0" step="any" value="150" required />
-                </label>
-
-                <label class="field">
-                  <span>Tarifa de energia (R$/kWh)</span>
-                  <input type="number" id="sale-tarifa" min="0" step="any" value="0.95" required />
-                </label>
-
-                <label class="field">
-                  <span>Depreciação + manutenção (R$/hora)</span>
-                  <input type="number" id="sale-deprec" min="0" step="any" value="0" />
-                </label>
-
-                <label class="field">
-                  <span>Custos extras fixos (R$)</span>
-                  <input type="number" id="sale-extras" min="0" step="any" value="0.00" />
-                </label>
-
-                <label class="field">
-                  <span>Mão de obra (R$)</span>
-                  <input type="number" id="sale-maoobra" min="0" step="any" value="0" />
-                </label>
-              </div>
-            </fieldset>
-
-            <fieldset class="group">
-              <legend>Venda</legend>
-              <div class="form-grid">
-                <label class="field">
-                  <span>Taxa marketplace / maquininha (%)</span>
-                  <input type="number" id="sale-taxa" min="0" max="100" step="any" value="0" />
-                </label>
-
-                <label class="field">
-                  <span>Margem-alvo (%)</span>
-                  <input type="number" id="sale-margem" min="0" max="99" step="any" value="40" />
-                </label>
-
-                <label class="field">
-                  <span>Preço de venda por unidade (R$)</span>
-                  <input type="number" id="sale-preco" min="0" step="any" value="0" required />
-                </label>
-              </div>
-            </fieldset>
-
-            <!-- Pré-visualização em tempo real do cálculo (totais da venda) -->
-            <div class="preview" aria-live="polite">
-              <div><span>Filamento</span><strong id="pv-filamento">R$ 0,00</strong></div>
-              <div><span>Energia</span><strong id="pv-energia">R$ 0,00</strong></div>
-              <div><span>Deprec. + extras + mão de obra</span><strong id="pv-outros">R$ 0,00</strong></div>
-              <div><span>Taxa</span><strong id="pv-taxa">R$ 0,00</strong></div>
-              <div><span>Custo total</span><strong id="pv-custo">R$ 0,00</strong></div>
-              <div><span>Receita</span><strong id="pv-receita">R$ 0,00</strong></div>
-              <div><span>Lucro líquido</span><strong id="pv-lucro">R$ 0,00</strong></div>
-              <div><span>Margem</span><strong id="pv-margem">0,0%</strong></div>
-              <div><span>Filamento consumido</span><strong id="pv-gramas">0 g</strong></div>
-            </div>
-
-            <div class="suggest">
-              <div>
-                <span class="muted small">Preço sugerido por unidade para a margem-alvo</span>
-                <strong id="pv-sugerido">—</strong>
-              </div>
-              <button type="button" id="use-suggested" class="btn btn-secondary btn-sm">Usar preço sugerido</button>
-            </div>
-
-            <p id="sale-error" class="form-error" role="alert" hidden></p>
-
-            <div class="actions">
-              <button type="submit" id="sale-submit" class="btn btn-primary">Registrar venda</button>
-              <button type="button" id="sale-reset" class="btn btn-ghost">Limpar</button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Gráficos -->
-        <div class="chart-grid">
-          <div class="card">
-            <h3>Faturamento e lucro por mês</h3>
-            <div class="chart-box"><canvas id="chart-monthly" aria-label="Gráfico de faturamento e lucro por mês" role="img"></canvas></div>
-          </div>
-          <div class="card">
-            <h3>Lucro por produto (top 8)</h3>
-            <div class="chart-box"><canvas id="chart-products" aria-label="Gráfico de lucro por produto" role="img"></canvas></div>
-          </div>
-        </div>
-
-        <!-- Histórico -->
-        <div class="card">
-          <div class="section-head">
-            <h2>Histórico</h2>
-            <label class="inline-field">
-              <span class="muted small">Por página</span>
-              <select id="page-size">
-                <option value="10">10</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="table-wrap">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Produto</th>
-                  <th>Status</th>
-                  <th class="num">Filamento</th>
-                  <th class="num">Energia</th>
-                  <th class="num">Extras/Taxas</th>
-                  <th class="num">Custo total</th>
-                  <th class="num">Venda</th>
-                  <th class="num">Lucro líquido</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="sales-body"></tbody>
-            </table>
-          </div>
-          <p id="sales-empty" class="muted center empty" hidden>Nenhuma venda encontrada.</p>
-
-          <div class="pager">
-            <span id="page-info" class="muted small"></span>
-            <div class="pager-btns">
-              <button type="button" id="page-prev" class="btn btn-ghost btn-sm">← Anterior</button>
-              <button type="button" id="page-next" class="btn btn-ghost btn-sm">Próxima →</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ====================== ABA 2: CATÁLOGO ====================== -->
-      <section id="tab-catalogo" class="tab-panel" role="tabpanel" hidden>
-
-        <div class="section-head">
-          <h2>Catálogo de Produtos</h2>
-          <button id="vitrine-btn" class="btn btn-secondary" aria-pressed="false">🖼️ Modo Vitrine</button>
-        </div>
-
-        <div id="catalog-form-card" class="card">
-          <h3 id="cat-form-title">Novo produto</h3>
-          <form id="catalog-form" novalidate>
-            <div class="form-grid">
-              <label class="field span-2">
-                <span>Nome do modelo</span>
-                <input type="text" id="cat-nome" placeholder="Ex: Suporte de Headset" required />
-              </label>
-
-              <label class="field">
-                <span>Material / Categoria</span>
-                <input type="text" id="cat-material" placeholder="PLA, PETG, ABS…" required />
-              </label>
-
-              <label class="field">
-                <span>Peso padrão (g)</span>
-                <input type="number" id="cat-peso" min="0" step="any" value="0" required />
-              </label>
-
-              <label class="field">
-                <span>Tempo padrão (horas)</span>
-                <input type="number" id="cat-horas" min="0" step="any" value="0" required />
-              </label>
-
-              <label class="field">
-                <span>Preço de venda sugerido (R$)</span>
-                <input type="number" id="cat-preco" min="0" step="any" value="0" required />
-              </label>
-
-              <label class="field span-3">
-                <span>URL da imagem</span>
-                <input type="url" id="cat-imagem" placeholder="https://…/foto.jpg (opcional)" />
-              </label>
-
-              <label class="field span-3">
-                <span>Descrição / Dimensões</span>
-                <textarea id="cat-descricao" rows="3" placeholder="Ex: 12 × 8 × 5 cm, acabamento fosco"></textarea>
-              </label>
-            </div>
-
-            <p id="catalog-error" class="form-error" role="alert" hidden></p>
-
-            <div class="actions">
-              <button type="submit" id="cat-submit" class="btn btn-primary">Salvar no catálogo</button>
-              <button type="button" id="cat-cancel" class="btn btn-ghost" hidden>Cancelar edição</button>
-            </div>
-          </form>
-        </div>
-
-        <div id="catalog-grid" class="product-grid"></div>
-        <p id="catalog-empty" class="muted center empty" hidden>Seu catálogo está vazio.</p>
-      </section>
-
-      <!-- ====================== ABA 3: ESTOQUE ====================== -->
-      <section id="tab-estoque" class="tab-panel" role="tabpanel" hidden>
-        <div class="section-head">
-          <h2>Estoque de Filamento</h2>
-        </div>
-
-        <div class="card">
-          <h3 id="stk-form-title">Novo rolo</h3>
-          <form id="stock-form" novalidate>
-            <div class="form-grid">
-              <label class="field span-2">
-                <span>Nome / Cor</span>
-                <input type="text" id="stk-nome" placeholder="Ex: PLA Preto Voolt" required />
-              </label>
-
-              <label class="field">
-                <span>Material</span>
-                <input type="text" id="stk-material" placeholder="PLA, PETG, ABS…" required />
-              </label>
-
-              <label class="field">
-                <span>Peso inicial (g)</span>
-                <input type="number" id="stk-peso" min="1" step="any" value="1000" required />
-              </label>
-
-              <label class="field">
-                <span>Preço pago (R$)</span>
-                <input type="number" id="stk-preco" min="0" step="any" value="110.00" required />
-              </label>
-
-              <label class="field">
-                <span>Restante (g) — vazio = peso inicial</span>
-                <input type="number" id="stk-restante" min="0" step="any" placeholder="Opcional" />
-              </label>
-            </div>
-
-            <p id="stock-error" class="form-error" role="alert" hidden></p>
-
-            <div class="actions">
-              <button type="submit" id="stk-submit" class="btn btn-primary">Salvar rolo</button>
-              <button type="button" id="stk-cancel" class="btn btn-ghost" hidden>Cancelar edição</button>
-            </div>
-          </form>
-        </div>
-
-        <div id="stock-grid" class="stock-grid"></div>
-        <p id="stock-empty" class="muted center empty" hidden>Nenhum rolo cadastrado.</p>
-      </section>
-
-      <!-- ====================== ABA 4: CONFIGURAÇÕES ====================== -->
-      <section id="tab-config" class="tab-panel" role="tabpanel" hidden>
-        <div class="card">
-          <h2>Configurações</h2>
-          <p class="muted">Estes valores são salvos na sua conta e preenchem automaticamente cada novo lançamento e as estimativas do catálogo.</p>
-
-          <form id="config-form" novalidate>
-            <fieldset class="group">
-              <legend>Dados do negócio (PDFs e catálogo)</legend>
-              <div class="form-grid">
-                <label class="field span-2">
-                  <span>Nome do negócio</span>
-                  <input type="text" id="cfg-nome" placeholder="Ex: Studio Layer 3D" />
-                </label>
-                <label class="field">
-                  <span>Validade do orçamento (dias)</span>
-                  <input type="number" id="cfg-validade" min="1" step="1" value="7" />
-                </label>
-                <label class="field span-3">
-                  <span>Contato (telefone, Instagram, e-mail…)</span>
-                  <input type="text" id="cfg-contato" placeholder="Ex: (83) 99999-9999 · @studiolayer3d" />
-                </label>
-                <label class="field span-3">
-                  <span>WhatsApp para pedidos (com DDD) — mostra o botão “Pedir pelo WhatsApp” no catálogo</span>
-                  <input type="tel" id="cfg-whatsapp" inputmode="tel" autocomplete="off" placeholder="Ex: (83) 99999-9999" />
-                </label>
-              </div>
-            </fieldset>
-
-            <fieldset class="group">
-              <legend>Padrões de custo</legend>
-              <div class="form-grid">
-                <label class="field">
-                  <span>Valor do rolo de 1 kg (R$)</span>
-                  <input type="number" id="cfg-rolo" min="0" step="any" value="110" />
-                </label>
-                <label class="field">
-                  <span>Perda / desperdício (%)</span>
-                  <input type="number" id="cfg-perda" min="0" step="any" value="0" />
-                </label>
-                <label class="field">
-                  <span>Consumo da impressora (W)</span>
-                  <input type="number" id="cfg-watts" min="0" step="any" value="150" />
-                </label>
-                <label class="field">
-                  <span>Tarifa de energia (R$/kWh)</span>
-                  <input type="number" id="cfg-tarifa" min="0" step="any" value="0.95" />
-                </label>
-                <label class="field">
-                  <span>Depreciação + manutenção (R$/hora)</span>
-                  <input type="number" id="cfg-deprec" min="0" step="any" value="0" />
-                </label>
-                <label class="field">
-                  <span>Custos extras fixos (R$)</span>
-                  <input type="number" id="cfg-extras" min="0" step="any" value="0" />
-                </label>
-                <label class="field">
-                  <span>Mão de obra (R$)</span>
-                  <input type="number" id="cfg-maoobra" min="0" step="any" value="0" />
-                </label>
-                <label class="field">
-                  <span>Taxa marketplace / maquininha (%)</span>
-                  <input type="number" id="cfg-taxa" min="0" max="100" step="any" value="0" />
-                </label>
-                <label class="field">
-                  <span>Margem-alvo (%)</span>
-                  <input type="number" id="cfg-margem" min="0" max="99" step="any" value="40" />
-                </label>
-              </div>
-            </fieldset>
-
-            <p id="config-error" class="form-error" role="alert" hidden></p>
-
-            <div class="actions">
-              <button type="submit" id="cfg-save" class="btn btn-primary">Salvar configurações</button>
-            </div>
-          </form>
-        </div>
-      </section>
-    </main>
-
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  </div>
+      <div id="store-info" class="store-info"></div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="app.js"></script>
+  <script type="module" src="extras.js"></script>
 </body>
 </html>
