@@ -17,12 +17,12 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "SUA_API_KEY",
-  authDomain: "SEU_PROJETO.firebaseapp.com",
-  projectId: "SEU_PROJETO",
-  storageBucket: "SEU_PROJETO.appspot.com",
-  messagingSenderId: "SEU_SENDER_ID",
-  appId: "SEU_APP_ID",
+  apiKey: "AIzaSyCw8KSWMgLOIbQF7Zpm5exa1Y5lRDy9Rhs",
+  authDomain: "gerenciamento-de-vendas-3d.firebaseapp.com",
+  projectId: "gerenciamento-de-vendas-3d",
+  storageBucket: "gerenciamento-de-vendas-3d.firebasestorage.app",
+  messagingSenderId: "213141621351",
+  appId: "1:213141621351:web:c421198e9447a807aaa2c2",
 };
 
 const app = initializeApp(firebaseConfig);
