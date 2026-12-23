@@ -1,30 +1,20 @@
-/* =========================================================
-   Gestão 3D — Service Worker
-   - Arquivos do próprio app: rede primeiro, cache como reserva (offline)
-   - Bibliotecas de CDN (Firebase SDK, Chart.js, jsPDF): cache primeiro
-   - Firestore/Auth (APIs do Google): nunca interceptados
-   Para forçar atualização do cache, altere CACHE_VERSION.
-   ========================================================= */
-
-const CACHE_VERSION = "v1";
-const CACHE_APP = `gestao3d-app-${CACHE_VERSION}`;
-const CACHE_CDN = `gestao3d-cdn-${CACHE_VERSION}`;
+const CACHE_VERSION = "v2";
+const CACHE_APP = `nucleo3d-app-${CACHE_VERSION}`;
+const CACHE_CDN = `nucleo3d-cdn-${CACHE_VERSION}`;
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
+  "./extras.js",
   "./manifest.webmanifest",
+  "./store-logo.png",
   "./icon-192.png",
   "./icon-512.png",
 ];
 
-const CDN_HOSTS = [
-  "www.gstatic.com",
-  "cdn.jsdelivr.net",
-  "cdnjs.cloudflare.com",
-];
+const CDN_HOSTS = ["www.gstatic.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -41,11 +31,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(
-          keys
-            .filter((k) => k !== CACHE_APP && k !== CACHE_CDN)
-            .map((k) => caches.delete(k))
-        )
+        Promise.all(keys.filter((k) => k !== CACHE_APP && k !== CACHE_CDN).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
@@ -54,20 +40,15 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-
   const url = new URL(req.url);
 
-  // Arquivos do próprio app: rede primeiro, cache como reserva
   if (url.origin === self.location.origin) {
     event.respondWith(networkFirst(req));
     return;
   }
-
-  // Bibliotecas de CDN: cache primeiro
   if (CDN_HOSTS.includes(url.hostname)) {
     event.respondWith(cacheFirst(req));
   }
-  // Qualquer outra origem (Firestore, Auth, imagens externas): segue direto para a rede
 });
 
 async function networkFirst(req) {
