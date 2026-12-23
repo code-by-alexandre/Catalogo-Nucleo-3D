@@ -17,12 +17,12 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "0obLFAbcXVaKyTHAlZ5CIQbGUcs1",
-  authDomain: "gerenciamento-de-vendas-3d.firebaseapp.com",
-  projectId: "gerenciamento-de-vendas-3d",
-  storageBucket: "gerenciamento-de-vendas-3d.firebasestorage.app",
-  messagingSenderId: "213141621351",
-  appId: "1:213141621351:web:c421198e9447a807aaa2c2",
+  apiKey: "SUA_API_KEY",
+  authDomain: "SEU_PROJETO.firebaseapp.com",
+  projectId: "SEU_PROJETO",
+  storageBucket: "SEU_PROJETO.appspot.com",
+  messagingSenderId: "SEU_SENDER_ID",
+  appId: "SEU_APP_ID",
 };
 
 const app = initializeApp(firebaseConfig);
@@ -34,6 +34,8 @@ const COL_CATALOGO = "catalogo_3d";
 const COL_ESTOQUE = "estoque_3d";
 const COL_CONFIG = "config_3d";
 const DOC_VITRINE_PUBLICA = doc(db, "config_publica", "nucleo3d");
+const DOC_METRICAS_PUBLICAS = doc(db, "metricas_publicas", "resumo");
+const VISIT_SESSION_KEY = "nucleo3d_visit_counted_v2";
 
 const $ = (id) => document.getElementById(id);
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -42,7 +44,6 @@ const fmtMoney = (v) => brl.format(num(v));
 const fmtPct = (v) => `${num(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const fmtNum = (v, max = 2) => num(v).toLocaleString("pt-BR", { maximumFractionDigits: max });
 const fmtDateTime = (ms) => new Date(ms).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-const fmtDate = (ms) => new Date(ms).toLocaleDateString("pt-BR");
 const round2 = (v) => Math.round(num(v) * 100) / 100;
 const readNum = (id) => {
   const n = parseFloat(String($(id).value ?? "").trim().replace(",", "."));
@@ -145,7 +146,6 @@ const state = {
 
 function startPublicListeners() {
   if (state.publicUnsub) state.publicUnsub();
-  const qPub = query(collection(db, COL_CATALOGO), where("publico", "==", true));
   const unsubCat = onSnapshot(
     collection(db, COL_CATALOGO),
     (snap) => {
@@ -155,7 +155,10 @@ function startPublicListeners() {
       renderCatalogo();
       renderProductSelect();
     },
-    () => renderCatalogo()
+    (err) => {
+      console.error("Erro ao carregar catálogo:", err);
+      renderCatalogo();
+    }
   );
   const unsubCfg = onSnapshot(
     DOC_VITRINE_PUBLICA,
@@ -172,8 +175,40 @@ function startPublicListeners() {
   state.publicUnsub = () => {
     unsubCat();
     unsubCfg();
-    void qPub;
   };
+}
+
+function startPublicMetricsListener() {
+  onSnapshot(
+    DOC_METRICAS_PUBLICAS,
+    (snap) => {
+      const data = snap.data() || {};
+      if ($("public-sales-count")) {
+        $("public-sales-count").textContent = num(data.vendasRealizadas).toLocaleString("pt-BR");
+      }
+      if ($("public-visits-count")) {
+        $("public-visits-count").textContent = num(data.acessos).toLocaleString("pt-BR");
+      }
+    },
+    () => {
+      if ($("public-sales-count")) $("public-sales-count").textContent = "0";
+      if ($("public-visits-count")) $("public-visits-count").textContent = "0";
+    }
+  );
+}
+
+async function trackVisitOncePerSession() {
+  if (sessionStorage.getItem(VISIT_SESSION_KEY)) return;
+  sessionStorage.setItem(VISIT_SESSION_KEY, "1");
+  try {
+    await setDoc(
+      DOC_METRICAS_PUBLICAS,
+      { acessos: increment(1), atualizadoEm: serverTimestamp() },
+      { merge: true }
+    );
+  } catch {
+    // não bloqueia a vitrine caso as regras ainda não permitam escrita anônima
+  }
 }
 
 function applyStoreInfo() {
@@ -183,21 +218,57 @@ function applyStoreInfo() {
 }
 
 // Login ADM
+const AUTH_ERRORS = {
+  "auth/invalid-email": "E-mail inválido.",
+  "auth/missing-password": "Informe a senha.",
+  "auth/invalid-credential": "E-mail ou senha incorretos.",
+  "auth/user-not-found": "Usuário não encontrado no Firebase Authentication.",
+  "auth/wrong-password": "Senha incorreta.",
+  "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.",
+  "auth/unauthorized-domain": "Domínio não autorizado no Firebase (adicione o domínio do GitHub Pages em Authentication → Authorized domains).",
+  "auth/invalid-api-key": "apiKey inválida no firebaseConfig.",
+  "auth/network-request-failed": "Falha de conexão com a internet.",
+};
+
 const loginModal = $("login-modal");
-$("open-login-btn").addEventListener("click", () => loginModal.showModal());
+$("open-login-btn").addEventListener("click", () => {
+  showError("login-error", "");
+  loginModal.showModal();
+});
 $("close-login-btn").addEventListener("click", () => loginModal.close());
 
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("login-error", "");
+  const email = $("login-email").value.trim();
+  const password = $("login-password").value;
+  if (!email || !password) return showError("login-error", "Preencha e-mail e senha.");
+
+  const btn = $("login-btn");
+  btn.disabled = true;
+  btn.textContent = "Entrando…";
   try {
-    await signInWithEmailAndPassword(auth, $("login-email").value.trim(), $("login-password").value);
+    await signInWithEmailAndPassword(auth, email, password);
     loginModal.close();
+    $("login-password").value = "";
+    toast("Login realizado com sucesso!");
   } catch (err) {
-    showError("login-error", err.message || "Falha ao autenticar.");
+    console.error("Erro de login:", err);
+    showError("login-error", AUTH_ERRORS[err.code] || `Erro ao entrar (${err.code || err.message}).`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Entrar";
   }
 });
-$("logout-btn").addEventListener("click", () => signOut(auth));
+
+$("logout-btn").addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+    toast("Sessão encerrada.");
+  } catch (err) {
+    toast(`Erro ao sair: ${err.message}`, true);
+  }
+});
 
 onAuthStateChanged(auth, (user) => {
   state.user = user;
@@ -230,7 +301,13 @@ function startAdminListeners(uid) {
       renderVendas();
     }, onErr("vendas")),
     onSnapshot(query(collection(db, COL_ESTOQUE), where("uid", "==", uid)), (snap) => {
-      state.estoque = snap.docs.map((d) => ({ id: d.id, ...d.data(), pesoInicial: num(d.data().pesoInicial), restante: num(d.data().restante), preco: num(d.data().preco) }));
+      state.estoque = snap.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+        pesoInicial: num(d.data().pesoInicial),
+        restante: num(d.data().restante),
+        preco: num(d.data().preco),
+      }));
       renderEstoque();
       renderRoloSelect();
     }, onErr("estoque")),
@@ -259,6 +336,7 @@ function normalizeSale(id, data) {
     status: STATUS_LIST.includes(data.status) ? data.status : "pago",
     cliente: data.cliente || "",
     roloId: data.roloId || null,
+    produtoId: data.produtoId || null,
     precoVenda,
     receita: data.receita ?? precoVenda * quantidade,
     custoFilamento: num(data.custoFilamento),
@@ -366,7 +444,7 @@ $("cart-items").addEventListener("click", (e) => {
   }
 });
 
-// Configurações + publicação de dados públicos da loja
+// Configurações
 function fillConfigForm() {
   const c = state.config;
   $("cfg-nome").value = c.nome || "";
@@ -388,6 +466,7 @@ function fillConfigForm() {
 
 $("config-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  showError("config-error", "");
   const user = auth.currentUser;
   if (!user) return;
   const wa = normalizeWhatsapp($("cfg-whatsapp").value);
@@ -413,13 +492,17 @@ $("config-form").addEventListener("submit", async (e) => {
     updatedAt: serverTimestamp(),
   };
 
-  await setDoc(doc(db, COL_CONFIG, user.uid), cfg, { merge: true });
-  await setDoc(
-    DOC_VITRINE_PUBLICA,
-    { nome: cfg.nome, prazo: cfg.prazo, instagram: cfg.instagram, contato: cfg.contato, whatsapp: cfg.whatsapp },
-    { merge: true }
-  );
-  toast("Configurações salvas e vitrine atualizada!");
+  try {
+    await setDoc(doc(db, COL_CONFIG, user.uid), cfg, { merge: true });
+    await setDoc(
+      DOC_VITRINE_PUBLICA,
+      { nome: cfg.nome, prazo: cfg.prazo, instagram: cfg.instagram, contato: cfg.contato, whatsapp: cfg.whatsapp },
+      { merge: true }
+    );
+    toast("Configurações salvas e vitrine atualizada!");
+  } catch (err) {
+    showError("config-error", err.message || "Falha ao salvar configurações.");
+  }
 });
 
 // Catálogo
@@ -434,6 +517,7 @@ function renderCatalogo() {
       const peso = num(p.peso);
       const horas = num(p.horas);
       const preco = num(p.precoSugerido);
+      const vendidos = Math.max(0, Math.floor(num(p.vendidos)));
       const calc = calcular({
         peso,
         precoRolo: num(c.precoRolo),
@@ -459,6 +543,7 @@ function renderCatalogo() {
             <h3 class="product-title">${esc(p.nome)}</h3>
             <p class="product-desc">${esc(p.descricao || "")}</p>
             <div class="product-price">${fmtMoney(preco)}</div>
+            <div class="muted small">${vendidos} ${vendidos === 1 ? "venda realizada" : "vendas realizadas"}</div>
             <div class="metrics admin-only" ${state.user ? "" : "hidden"}>
               <div><span>Peso</span><strong>${fmtNum(peso)} g</strong></div>
               <div><span>Tempo</span><strong>${fmtNum(horas)} h</strong></div>
@@ -493,6 +578,7 @@ $("catalog-grid").addEventListener("click", async (e) => {
   if (sellId) {
     const prod = state.catalogo.find((p) => p.id === sellId);
     if (!prod) return;
+    $("sale-product-select").value = prod.id;
     $("sale-nome").value = prod.nome || "";
     $("sale-peso").value = String(num(prod.peso));
     $("sale-horas").value = String(num(prod.horas));
@@ -516,13 +602,18 @@ $("catalog-grid").addEventListener("click", async (e) => {
   }
   const delId = e.target.closest("[data-del-prod]")?.dataset.delProd;
   if (delId && window.confirm("Excluir produto do catálogo?")) {
-    await deleteDoc(doc(db, COL_CATALOGO, delId));
-    toast("Produto removido.");
+    try {
+      await deleteDoc(doc(db, COL_CATALOGO, delId));
+      toast("Produto removido.");
+    } catch (err) {
+      toast(`Erro ao remover: ${err.message}`, true);
+    }
   }
 });
 
 $("catalog-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  showError("catalog-error", "");
   const user = auth.currentUser;
   if (!user) return;
   const payload = {
@@ -538,15 +629,19 @@ $("catalog-form").addEventListener("submit", async (e) => {
   };
   if (!payload.nome || !payload.material) return showError("catalog-error", "Preencha nome e material.");
 
-  if (state.editingProductId) {
-    await updateDoc(doc(db, COL_CATALOGO, state.editingProductId), { ...payload, updatedAt: serverTimestamp() });
-    state.editingProductId = null;
-    $("cat-cancel").hidden = true;
-  } else {
-    await addDoc(collection(db, COL_CATALOGO), { ...payload, createdAt: serverTimestamp() });
+  try {
+    if (state.editingProductId) {
+      await updateDoc(doc(db, COL_CATALOGO, state.editingProductId), { ...payload, updatedAt: serverTimestamp() });
+      state.editingProductId = null;
+      $("cat-cancel").hidden = true;
+    } else {
+      await addDoc(collection(db, COL_CATALOGO), { ...payload, vendidos: 0, createdAt: serverTimestamp() });
+    }
+    $("catalog-form").reset();
+    toast("Catálogo salvo!");
+  } catch (err) {
+    showError("catalog-error", err.message || "Falha ao salvar produto.");
   }
-  $("catalog-form").reset();
-  toast("Catálogo salvo!");
 });
 
 $("vitrine-btn").addEventListener("click", () => {
@@ -554,7 +649,7 @@ $("vitrine-btn").addEventListener("click", () => {
   $("vitrine-btn").setAttribute("aria-pressed", String(ativo));
 });
 
-// Vendas, custos, edição, duplicação, estoque, gráficos e CSV
+// Vendas
 function readSaleForm() {
   return {
     nome: $("sale-nome").value.trim(),
@@ -644,6 +739,7 @@ function applyStockDeltas(batch, oldSale, newSale) {
 
 $("sale-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  showError("sale-error", "");
   const user = auth.currentUser;
   if (!user) return;
   const f = readSaleForm();
@@ -665,22 +761,38 @@ $("sale-form").addEventListener("submit", async (e) => {
     updatedAt: serverTimestamp(),
   };
 
-  const batch = writeBatch(db);
-  const ref = editing ? doc(db, COL_VENDAS, editing.id) : doc(collection(db, COL_VENDAS));
-  if (editing) batch.update(ref, payload);
-  else batch.set(ref, { ...payload, createdAt: serverTimestamp() });
-  applyStockDeltas(batch, editing, { roloId: f.roloId, status: f.status, gramasConsumidos: r.gramasTotal });
-  await batch.commit();
+  try {
+    const batch = writeBatch(db);
+    const ref = editing ? doc(db, COL_VENDAS, editing.id) : doc(collection(db, COL_VENDAS));
+    if (editing) batch.update(ref, payload);
+    else batch.set(ref, { ...payload, createdAt: serverTimestamp() });
+    applyStockDeltas(batch, editing, { roloId: f.roloId, status: f.status, gramasConsumidos: r.gramasTotal });
 
-  state.editingSaleId = null;
-  $("sale-edit-banner").hidden = true;
-  $("sale-nome").value = "";
-  $("sale-cliente").value = "";
-  $("sale-peso").value = "0";
-  $("sale-horas").value = "0";
-  $("sale-preco").value = "0";
-  applyConfigToSaleForm();
-  toast(editing ? "Venda atualizada!" : "Venda registrada!");
+    if (!editing && f.status !== "orcamento") {
+      batch.set(
+        DOC_METRICAS_PUBLICAS,
+        { vendasRealizadas: increment(f.quantidade), atualizadoEm: serverTimestamp() },
+        { merge: true }
+      );
+      if (f.produtoId && state.catalogo.some((p) => p.id === f.produtoId)) {
+        batch.update(doc(db, COL_CATALOGO, f.produtoId), { vendidos: increment(f.quantidade) });
+      }
+    }
+
+    await batch.commit();
+    state.editingSaleId = null;
+    $("sale-edit-banner").hidden = true;
+    $("sale-product-select").value = "";
+    $("sale-nome").value = "";
+    $("sale-cliente").value = "";
+    $("sale-peso").value = "0";
+    $("sale-horas").value = "0";
+    $("sale-preco").value = "0";
+    applyConfigToSaleForm();
+    toast(editing ? "Venda atualizada!" : "Venda registrada!");
+  } catch (err) {
+    showError("sale-error", err.message || "Falha ao salvar venda.");
+  }
 });
 
 function getFilteredVendas() {
@@ -803,33 +915,52 @@ $("sales-body").addEventListener("click", async (e) => {
   if (e.target.dataset.editSale || e.target.dataset.dupSale) {
     state.editingSaleId = e.target.dataset.editSale ? sale.id : null;
     $("sale-edit-banner").hidden = !state.editingSaleId;
+    $("sale-product-select").value = sale.produtoId || "";
+    $("sale-rolo-select").value = sale.roloId || "";
     $("sale-nome").value = sale.nome;
     $("sale-cliente").value = sale.cliente;
     $("sale-status").value = sale.status;
     $("sale-qtd").value = String(sale.quantidade);
     $("sale-peso").value = String(sale.peso);
     $("sale-horas").value = String(sale.horas);
+    $("sale-rolo").value = String(sale.precoRolo ?? state.config.precoRolo);
+    $("sale-perda").value = String(sale.perdaPct ?? state.config.perdaPct);
+    $("sale-watts").value = String(sale.watts ?? state.config.watts);
+    $("sale-tarifa").value = String(sale.tarifa ?? state.config.tarifa);
+    $("sale-deprec").value = String(sale.deprecHora ?? state.config.deprecHora);
+    $("sale-extras").value = String(sale.extras ?? state.config.extras);
+    $("sale-maoobra").value = String(sale.maoObra ?? state.config.maoObra);
+    $("sale-taxa").value = String(sale.taxaPct ?? state.config.taxaPct);
+    $("sale-margem").value = String(sale.margemAlvo ?? state.config.margemAlvo);
     $("sale-preco").value = String(sale.precoVenda);
     updatePreview();
     switchTab("vendas");
   }
   if (e.target.dataset.delSale && window.confirm(`Excluir "${sale.nome}"?`)) {
-    const batch = writeBatch(db);
-    batch.delete(doc(db, COL_VENDAS, sale.id));
-    applyStockDeltas(batch, sale, null);
-    await batch.commit();
-    toast("Venda excluída e estoque devolvido.");
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, COL_VENDAS, sale.id));
+      applyStockDeltas(batch, sale, null);
+      await batch.commit();
+      toast("Venda excluída e estoque devolvido.");
+    } catch (err) {
+      toast(`Erro ao excluir: ${err.message}`, true);
+    }
   }
 });
 $("sales-body").addEventListener("change", async (e) => {
   const id = e.target.dataset.statusId;
   const sale = state.vendas.find((v) => v.id === id);
   if (!sale) return;
-  const batch = writeBatch(db);
-  batch.update(doc(db, COL_VENDAS, id), { status: e.target.value, updatedAt: serverTimestamp() });
-  applyStockDeltas(batch, sale, { ...sale, status: e.target.value });
-  await batch.commit();
-  toast("Status atualizado.");
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, COL_VENDAS, id), { status: e.target.value, updatedAt: serverTimestamp() });
+    applyStockDeltas(batch, sale, { ...sale, status: e.target.value });
+    await batch.commit();
+    toast("Status atualizado.");
+  } catch (err) {
+    toast(`Erro ao atualizar status: ${err.message}`, true);
+  }
 });
 
 ["flt-periodo", "flt-status", "flt-de", "flt-ate", "page-size"].forEach((id) => {
@@ -874,6 +1005,7 @@ $("export-csv-btn").addEventListener("click", () => {
 // Estoque
 $("stock-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  showError("stock-error", "");
   const user = auth.currentUser;
   if (!user) return;
   const pesoInicial = readNum("stk-peso");
@@ -886,14 +1018,18 @@ $("stock-form").addEventListener("submit", async (e) => {
     preco: readNum("stk-preco"),
     restante: restanteRaw === "" ? pesoInicial : readNum("stk-restante"),
   };
-  if (state.editingStockId) {
-    await updateDoc(doc(db, COL_ESTOQUE, state.editingStockId), payload);
-    state.editingStockId = null;
-  } else {
-    await addDoc(collection(db, COL_ESTOQUE), { ...payload, createdAt: serverTimestamp() });
+  try {
+    if (state.editingStockId) {
+      await updateDoc(doc(db, COL_ESTOQUE, state.editingStockId), payload);
+      state.editingStockId = null;
+    } else {
+      await addDoc(collection(db, COL_ESTOQUE), { ...payload, createdAt: serverTimestamp() });
+    }
+    $("stock-form").reset();
+    toast("Rolo salvo!");
+  } catch (err) {
+    showError("stock-error", err.message || "Falha ao salvar rolo.");
   }
-  $("stock-form").reset();
-  toast("Rolo salvo!");
 });
 function renderEstoque() {
   $("stock-empty").hidden = state.estoque.length > 0;
@@ -925,7 +1061,12 @@ $("stock-grid").addEventListener("click", async (e) => {
     $("stk-restante").value = String(rolo.restante);
   }
   if (e.target.dataset.delStk && window.confirm(`Excluir rolo "${rolo.nome}"?`)) {
-    await deleteDoc(doc(db, COL_ESTOQUE, rolo.id));
+    try {
+      await deleteDoc(doc(db, COL_ESTOQUE, rolo.id));
+      toast("Rolo removido.");
+    } catch (err) {
+      toast(`Erro ao remover rolo: ${err.message}`, true);
+    }
   }
 });
 
@@ -948,6 +1089,8 @@ $("install-btn").addEventListener("click", async () => {
 });
 
 startPublicListeners();
+startPublicMetricsListener();
+trackVisitOncePerSession();
 applyStoreInfo();
 renderCart();
 updatePreview();
