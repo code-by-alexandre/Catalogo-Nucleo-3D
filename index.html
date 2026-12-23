@@ -342,4 +342,47 @@
               <label class="field span-2"><span>Prazo de finalização do pedido</span><input type="text" id="cfg-prazo" placeholder="Ex: 3 a 7 dias úteis" /></label>
               <label class="field"><span>Instagram (sem @)</span><input type="text" id="cfg-instagram" placeholder="onucleo_3d" /></label>
               <label class="field span-2"><span>Contato</span><input type="text" id="cfg-contato" /></label>
-              <label class="field"><span>WhatsApp (com DDD)</span><input type="tel" id="cfg-whatsapp
+              <label class="field"><span>WhatsApp (com DDD)</span><input type="tel" id="cfg-whatsapp" /></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>Padrões de custo por usuário</legend>
+            <div class="form-grid">
+              <label class="field"><span>Valor rolo 1 kg (R$)</span><input type="number" id="cfg-rolo" min="0" step="any" value="110" /></label>
+              <label class="field"><span>Perda / desperdício (%)</span><input type="number" id="cfg-perda" min="0" step="any" value="5" /></label>
+              <label class="field"><span>Consumo (W)</span><input type="number" id="cfg-watts" min="0" step="any" value="150" /></label>
+              <label class="field"><span>Tarifa (R$/kWh)</span><input type="number" id="cfg-tarifa" min="0" step="any" value="0.95" /></label>
+              <label class="field"><span>Depreciação + manutenção (R$/h)</span><input type="number" id="cfg-deprec" min="0" step="any" value="1.5" /></label>
+              <label class="field"><span>Custos extras (R$)</span><input type="number" id="cfg-extras" min="0" step="any" value="0" /></label>
+              <label class="field"><span>Mão de obra (R$)</span><input type="number" id="cfg-maoobra" min="0" step="any" value="0" /></label>
+              <label class="field"><span>Taxa marketplace (%)</span><input type="number" id="cfg-taxa" min="0" max="100" step="any" value="0" /></label>
+              <label class="field"><span>Margem-alvo (%)</span><input type="number" id="cfg-margem" min="0" max="99" step="any" value="40" /></label>
+            </div>
+          </fieldset>
+          <p id="config-error" class="form-error" role="alert" hidden></p>
+          <div class="actions"><button type="submit" id="cfg-save" class="btn btn-primary">Salvar configurações</button></div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="store-footer">
+    <div class="container">
+      <div class="footer-brand">
+        <img src="store-logo.png" alt="Logo Núcleo 3D" class="brand-logo" />
+        <div>
+          <strong>Núcleo 3D</strong>
+          <p class="muted small">Sua ideia no centro. Peças sob medida em impressão 3D.</p>
+        </div>
+      </div>
+      <div id="store-info" class="store-info"></div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="app.js"></script>
+  <script type="module" src="extras.js"></script>
+</body>
+</html>
