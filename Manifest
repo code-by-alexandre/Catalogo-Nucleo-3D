@@ -1,7 +1,7 @@
 {
-  "name": "Gestão 3D — Custos, Vendas e Catálogo",
-  "short_name": "Gestão 3D",
-  "description": "Controle de custos, vendas, catálogo e estoque para impressão 3D.",
+  "name": "Núcleo 3D — Gestão, Catálogo e Pedidos",
+  "short_name": "Núcleo 3D",
+  "description": "Catálogo público, carrinho WhatsApp, custos de impressão 3D, vendas e estoque.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
