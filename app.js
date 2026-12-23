@@ -50,14 +50,24 @@ const readNum = (id) => {
   return Number.isFinite(n) ? n : 0;
 };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const safeImageUrl = (u) => {
-  try {
-    const parsed = new URL(String(u || "").trim());
-    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : "";
-  } catch {
-    return "";
+
+const PLACEHOLDER_IMG = "./store-logo.png";
+
+function resolveImageUrl(u) {
+  const raw = String(u || "").trim();
+  if (!raw) return PLACEHOLDER_IMG;
+  if (raw.startsWith("data:image/")) return raw;
+  if (raw.startsWith("./") || raw.startsWith("../") || !raw.includes("://")) {
+    return raw.replace(/^\/+/, "./");
   }
-};
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : PLACEHOLDER_IMG;
+  } catch {
+    return PLACEHOLDER_IMG;
+  }
+}
+
 function normalizeWhatsapp(raw) {
   const text = String(raw ?? "").trim();
   if (!text) return "";
@@ -67,10 +77,9 @@ function normalizeWhatsapp(raw) {
   return digits.length >= 11 && digits.length <= 15 ? digits : null;
 }
 
-const PLACEHOLDER_IMG = "store-logo.png";
-
 function toast(msg, isError = false) {
   const el = $("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.toggle("error", isError);
   el.hidden = false;
@@ -79,6 +88,7 @@ function toast(msg, isError = false) {
 }
 function showError(id, msg) {
   const el = $(id);
+  if (!el) return;
   el.textContent = msg;
   el.hidden = !msg;
 }
@@ -146,20 +156,24 @@ const state = {
 
 function startPublicListeners() {
   if (state.publicUnsub) state.publicUnsub();
+
   const unsubCat = onSnapshot(
     collection(db, COL_CATALOGO),
     (snap) => {
       state.catalogo = snap.docs
         .map((d) => ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id }))
+        .filter((p) => p.publico !== false)
         .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
       renderCatalogo();
       renderProductSelect();
     },
     (err) => {
-      console.error("Erro ao carregar catálogo:", err);
+      console.error("Erro ao carregar catálogo público:", err);
+      toast("Não foi possível carregar o catálogo público.", true);
       renderCatalogo();
     }
   );
+
   const unsubCfg = onSnapshot(
     DOC_VITRINE_PUBLICA,
     (snap) => {
@@ -172,6 +186,7 @@ function startPublicListeners() {
     },
     () => applyStoreInfo()
   );
+
   state.publicUnsub = () => {
     unsubCat();
     unsubCfg();
@@ -183,12 +198,8 @@ function startPublicMetricsListener() {
     DOC_METRICAS_PUBLICAS,
     (snap) => {
       const data = snap.data() || {};
-      if ($("public-sales-count")) {
-        $("public-sales-count").textContent = num(data.vendasRealizadas).toLocaleString("pt-BR");
-      }
-      if ($("public-visits-count")) {
-        $("public-visits-count").textContent = num(data.acessos).toLocaleString("pt-BR");
-      }
+      if ($("public-sales-count")) $("public-sales-count").textContent = num(data.vendasRealizadas).toLocaleString("pt-BR");
+      if ($("public-visits-count")) $("public-visits-count").textContent = num(data.acessos).toLocaleString("pt-BR");
     },
     () => {
       if ($("public-sales-count")) $("public-sales-count").textContent = "0";
@@ -201,13 +212,9 @@ async function trackVisitOncePerSession() {
   if (sessionStorage.getItem(VISIT_SESSION_KEY)) return;
   sessionStorage.setItem(VISIT_SESSION_KEY, "1");
   try {
-    await setDoc(
-      DOC_METRICAS_PUBLICAS,
-      { acessos: increment(1), atualizadoEm: serverTimestamp() },
-      { merge: true }
-    );
+    await setDoc(DOC_METRICAS_PUBLICAS, { acessos: increment(1), atualizadoEm: serverTimestamp() }, { merge: true });
   } catch {
-    // não bloqueia a vitrine caso as regras ainda não permitam escrita anônima
+    // silencioso se bloqueado por regra
   }
 }
 
@@ -225,19 +232,19 @@ const AUTH_ERRORS = {
   "auth/user-not-found": "Usuário não encontrado no Firebase Authentication.",
   "auth/wrong-password": "Senha incorreta.",
   "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.",
-  "auth/unauthorized-domain": "Domínio não autorizado no Firebase (adicione o domínio do GitHub Pages em Authentication → Authorized domains).",
+  "auth/unauthorized-domain": "Domínio não autorizado no Firebase Authentication.",
   "auth/invalid-api-key": "apiKey inválida no firebaseConfig.",
   "auth/network-request-failed": "Falha de conexão com a internet.",
 };
 
 const loginModal = $("login-modal");
-$("open-login-btn").addEventListener("click", () => {
+$("open-login-btn")?.addEventListener("click", () => {
   showError("login-error", "");
-  loginModal.showModal();
+  loginModal?.showModal();
 });
-$("close-login-btn").addEventListener("click", () => loginModal.close());
+$("close-login-btn")?.addEventListener("click", () => loginModal?.close());
 
-$("login-form").addEventListener("submit", async (e) => {
+$("login-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("login-error", "");
   const email = $("login-email").value.trim();
@@ -261,7 +268,7 @@ $("login-form").addEventListener("submit", async (e) => {
   }
 });
 
-$("logout-btn").addEventListener("click", async () => {
+$("logout-btn")?.addEventListener("click", async () => {
   try {
     await signOut(auth);
     toast("Sessão encerrada.");
@@ -275,14 +282,15 @@ onAuthStateChanged(auth, (user) => {
   const isAdmin = Boolean(user);
   document.body.classList.toggle("public-mode", !isAdmin);
   document.querySelectorAll(".admin-only").forEach((el) => (el.hidden = !isAdmin));
-  $("open-login-btn").hidden = isAdmin;
-  $("logout-btn").hidden = !isAdmin;
-  $("user-email").hidden = !isAdmin;
-  $("user-email").textContent = user?.email || "";
+  if ($("open-login-btn")) $("open-login-btn").hidden = isAdmin;
+  if ($("logout-btn")) $("logout-btn").hidden = !isAdmin;
+  if ($("user-email")) {
+    $("user-email").hidden = !isAdmin;
+    $("user-email").textContent = user?.email || "";
+  }
 
-  if (isAdmin) {
-    startAdminListeners(user.uid);
-  } else {
+  if (isAdmin) startAdminListeners(user.uid);
+  else {
     stopAdminListeners();
     switchTab("catalogo");
   }
@@ -391,24 +399,26 @@ function whatsappItemLink(p) {
 function renderCart() {
   const totalQtd = state.cart.reduce((s, i) => s + i.qtd, 0);
   const totalValor = state.cart.reduce((s, i) => s + i.qtd * i.preco, 0);
-  $("cart-count").textContent = String(totalQtd);
-  $("cart-total").textContent = fmtMoney(totalValor);
+  if ($("cart-count")) $("cart-count").textContent = String(totalQtd);
+  if ($("cart-total")) $("cart-total").textContent = fmtMoney(totalValor);
 
-  $("cart-items").innerHTML = state.cart.length
-    ? state.cart
-        .map(
-          (i) => `
-          <div class="cart-item">
-            <div><strong>${esc(i.nome)}</strong><div class="muted small">${fmtMoney(i.preco)} un.</div></div>
-            <div class="cart-qtd">
-              <button class="btn btn-ghost btn-sm" data-cart-dec="${esc(i.id)}">-</button>
-              <span>${i.qtd}</span>
-              <button class="btn btn-ghost btn-sm" data-cart-inc="${esc(i.id)}">+</button>
-            </div>
-          </div>`
-        )
-        .join("")
-    : `<p class="muted center">Seu carrinho está vazio.</p>`;
+  if ($("cart-items")) {
+    $("cart-items").innerHTML = state.cart.length
+      ? state.cart
+          .map(
+            (i) => `
+            <div class="cart-item">
+              <div><strong>${esc(i.nome)}</strong><div class="muted small">${fmtMoney(i.preco)} un.</div></div>
+              <div class="cart-qtd">
+                <button class="btn btn-ghost btn-sm" data-cart-dec="${esc(i.id)}">-</button>
+                <span>${i.qtd}</span>
+                <button class="btn btn-ghost btn-sm" data-cart-inc="${esc(i.id)}">+</button>
+              </div>
+            </div>`
+          )
+          .join("")
+      : `<p class="muted center">Seu carrinho está vazio.</p>`;
+  }
 
   const phone = normalizeWhatsapp(state.config.whatsapp);
   const linhas = [
@@ -417,15 +427,15 @@ function renderCart() {
     `Total estimado: ${fmtMoney(totalValor)}`,
     `Prazo estimado: ${state.config.prazo || "3 a 7 dias úteis"}`,
   ];
-  $("cart-send").href = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(linhas.join("\n"))}` : "#";
+  if ($("cart-send")) $("cart-send").href = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(linhas.join("\n"))}` : "#";
 }
-$("cart-toggle-btn").addEventListener("click", () => ($("cart-drawer").hidden = !$("cart-drawer").hidden));
-$("cart-close").addEventListener("click", () => ($("cart-drawer").hidden = true));
-$("cart-clear").addEventListener("click", () => {
+$("cart-toggle-btn")?.addEventListener("click", () => ($("cart-drawer").hidden = !$("cart-drawer").hidden));
+$("cart-close")?.addEventListener("click", () => ($("cart-drawer").hidden = true));
+$("cart-clear")?.addEventListener("click", () => {
   state.cart = [];
   saveCart();
 });
-$("cart-items").addEventListener("click", (e) => {
+$("cart-items")?.addEventListener("click", (e) => {
   const dec = e.target.dataset.cartDec;
   const inc = e.target.dataset.cartInc;
   if (dec) {
@@ -464,7 +474,7 @@ function fillConfigForm() {
   $("cfg-margem").value = String(c.margemAlvo ?? 40);
 }
 
-$("config-form").addEventListener("submit", async (e) => {
+$("config-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("config-error", "");
   const user = auth.currentUser;
@@ -494,11 +504,7 @@ $("config-form").addEventListener("submit", async (e) => {
 
   try {
     await setDoc(doc(db, COL_CONFIG, user.uid), cfg, { merge: true });
-    await setDoc(
-      DOC_VITRINE_PUBLICA,
-      { nome: cfg.nome, prazo: cfg.prazo, instagram: cfg.instagram, contato: cfg.contato, whatsapp: cfg.whatsapp },
-      { merge: true }
-    );
+    await setDoc(DOC_VITRINE_PUBLICA, { nome: cfg.nome, prazo: cfg.prazo, instagram: cfg.instagram, contato: cfg.contato, whatsapp: cfg.whatsapp }, { merge: true });
     toast("Configurações salvas e vitrine atualizada!");
   } catch (err) {
     showError("config-error", err.message || "Falha ao salvar configurações.");
@@ -507,12 +513,14 @@ $("config-form").addEventListener("submit", async (e) => {
 
 // Catálogo
 function renderCatalogo() {
+  const grid = $("catalog-grid");
+  if (!grid) return;
   const busca = ($("cat-busca")?.value || "").trim().toLowerCase();
   const lista = state.catalogo.filter((p) => !busca || `${p.nome} ${p.material} ${p.descricao}`.toLowerCase().includes(busca));
-  $("catalog-empty").hidden = lista.length > 0;
+  if ($("catalog-empty")) $("catalog-empty").hidden = lista.length > 0;
   const c = state.config;
 
-  $("catalog-grid").innerHTML = lista
+  grid.innerHTML = lista
     .map((p) => {
       const peso = num(p.peso);
       const horas = num(p.horas);
@@ -532,11 +540,11 @@ function renderCatalogo() {
         precoVenda: preco,
         quantidade: 1,
       });
-      const img = safeImageUrl(p.imagem) || PLACEHOLDER_IMG;
+      const img = resolveImageUrl(p.imagem || p.foto || p.imageUrl);
       return `
         <article class="product-card">
           <div class="product-media">
-            <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" />
+            <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-img="1" />
             <span class="tag">${esc(p.material || "3D")}</span>
           </div>
           <div class="product-body">
@@ -563,11 +571,23 @@ function renderCatalogo() {
         </article>`;
     })
     .join("");
+
+  grid.querySelectorAll('img[data-fallback-img="1"]').forEach((imgEl) => {
+    imgEl.addEventListener(
+      "error",
+      () => {
+        if (imgEl.dataset.fallbackApplied) return;
+        imgEl.dataset.fallbackApplied = "1";
+        imgEl.src = PLACEHOLDER_IMG;
+      },
+      { once: true }
+    );
+  });
 }
 
 $("cat-busca")?.addEventListener("input", renderCatalogo);
 
-$("catalog-grid").addEventListener("click", async (e) => {
+$("catalog-grid")?.addEventListener("click", async (e) => {
   const addId = e.target.closest("[data-add-cart]")?.dataset.addCart;
   if (addId) {
     const prod = state.catalogo.find((p) => p.id === addId);
@@ -611,11 +631,12 @@ $("catalog-grid").addEventListener("click", async (e) => {
   }
 });
 
-$("catalog-form").addEventListener("submit", async (e) => {
+$("catalog-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("catalog-error", "");
   const user = auth.currentUser;
   if (!user) return;
+  const rawImg = $("cat-imagem").value.trim();
   const payload = {
     uid: user.uid,
     publico: true,
@@ -624,7 +645,7 @@ $("catalog-form").addEventListener("submit", async (e) => {
     peso: readNum("cat-peso"),
     horas: readNum("cat-horas"),
     precoSugerido: readNum("cat-preco"),
-    imagem: safeImageUrl($("cat-imagem").value),
+    imagem: rawImg ? resolveImageUrl(rawImg) : "",
     descricao: $("cat-descricao").value.trim(),
   };
   if (!payload.nome || !payload.material) return showError("catalog-error", "Preencha nome e material.");
@@ -644,7 +665,7 @@ $("catalog-form").addEventListener("submit", async (e) => {
   }
 });
 
-$("vitrine-btn").addEventListener("click", () => {
+$("vitrine-btn")?.addEventListener("click", () => {
   const ativo = document.body.classList.toggle("vitrine");
   $("vitrine-btn").setAttribute("aria-pressed", String(ativo));
 });
@@ -673,10 +694,11 @@ function readSaleForm() {
   };
 }
 function saleFormIsPristine() {
-  return !state.editingSaleId && !$("sale-nome").value.trim() && readNum("sale-peso") === 0 && readNum("sale-preco") === 0;
+  return !state.editingSaleId && !$("sale-nome")?.value.trim() && readNum("sale-peso") === 0 && readNum("sale-preco") === 0;
 }
 function applyConfigToSaleForm() {
   const c = state.config;
+  if (!$("sale-rolo")) return;
   $("sale-rolo").value = String(c.precoRolo);
   $("sale-perda").value = String(c.perdaPct);
   $("sale-watts").value = String(c.watts);
@@ -689,6 +711,7 @@ function applyConfigToSaleForm() {
   updatePreview();
 }
 function updatePreview() {
+  if (!$("pv-filamento")) return;
   const f = readSaleForm();
   const r = calcular(f);
   $("pv-filamento").textContent = fmtMoney(r.custoFilamento);
@@ -704,8 +727,8 @@ function updatePreview() {
   state.lastSuggested = sug;
   $("pv-sugerido").textContent = sug === null ? "Inválido" : fmtMoney(Math.ceil(sug * 100) / 100);
 }
-$("sale-form").addEventListener("input", updatePreview);
-$("use-suggested").addEventListener("click", () => {
+$("sale-form")?.addEventListener("input", updatePreview);
+$("use-suggested")?.addEventListener("click", () => {
   if (state.lastSuggested !== null) {
     $("sale-preco").value = String(Math.ceil(state.lastSuggested * 100) / 100);
     updatePreview();
@@ -713,11 +736,13 @@ $("use-suggested").addEventListener("click", () => {
 });
 
 function renderProductSelect() {
+  if (!$("sale-product-select")) return;
   $("sale-product-select").innerHTML =
     `<option value="">— Manual —</option>` +
     state.catalogo.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join("");
 }
 function renderRoloSelect() {
+  if (!$("sale-rolo-select")) return;
   $("sale-rolo-select").innerHTML =
     `<option value="">— Sem baixa —</option>` +
     state.estoque.map((r) => `<option value="${esc(r.id)}">${esc(r.nome)} (${fmtNum(r.restante)} g)</option>`).join("");
@@ -737,7 +762,7 @@ function applyStockDeltas(batch, oldSale, newSale) {
   });
 }
 
-$("sale-form").addEventListener("submit", async (e) => {
+$("sale-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("sale-error", "");
   const user = auth.currentUser;
@@ -769,11 +794,7 @@ $("sale-form").addEventListener("submit", async (e) => {
     applyStockDeltas(batch, editing, { roloId: f.roloId, status: f.status, gramasConsumidos: r.gramasTotal });
 
     if (!editing && f.status !== "orcamento") {
-      batch.set(
-        DOC_METRICAS_PUBLICAS,
-        { vendasRealizadas: increment(f.quantidade), atualizadoEm: serverTimestamp() },
-        { merge: true }
-      );
+      batch.set(DOC_METRICAS_PUBLICAS, { vendasRealizadas: increment(f.quantidade), atualizadoEm: serverTimestamp() }, { merge: true });
       if (f.produtoId && state.catalogo.some((p) => p.id === f.produtoId)) {
         batch.update(doc(db, COL_CATALOGO, f.produtoId), { vendidos: increment(f.quantidade) });
       }
@@ -909,7 +930,7 @@ function renderCharts(efetivas) {
   });
 }
 
-$("sales-body").addEventListener("click", async (e) => {
+$("sales-body")?.addEventListener("click", async (e) => {
   const sale = state.vendas.find((v) => v.id === (e.target.dataset.editSale || e.target.dataset.dupSale || e.target.dataset.delSale));
   if (!sale) return;
   if (e.target.dataset.editSale || e.target.dataset.dupSale) {
@@ -948,7 +969,7 @@ $("sales-body").addEventListener("click", async (e) => {
     }
   }
 });
-$("sales-body").addEventListener("change", async (e) => {
+$("sales-body")?.addEventListener("change", async (e) => {
   const id = e.target.dataset.statusId;
   const sale = state.vendas.find((v) => v.id === id);
   if (!sale) return;
@@ -964,33 +985,33 @@ $("sales-body").addEventListener("change", async (e) => {
 });
 
 ["flt-periodo", "flt-status", "flt-de", "flt-ate", "page-size"].forEach((id) => {
-  $(id).addEventListener("change", () => {
+  $(id)?.addEventListener("change", () => {
     $("flt-custom").hidden = $("flt-periodo").value !== "custom";
     state.page = 1;
     renderVendas();
   });
 });
-$("flt-busca").addEventListener("input", () => {
+$("flt-busca")?.addEventListener("input", () => {
   state.page = 1;
   renderVendas();
 });
-$("flt-clear").addEventListener("click", () => {
+$("flt-clear")?.addEventListener("click", () => {
   $("flt-periodo").value = "todos";
   $("flt-status").value = "";
   $("flt-busca").value = "";
   $("flt-custom").hidden = true;
   renderVendas();
 });
-$("page-prev").addEventListener("click", () => {
+$("page-prev")?.addEventListener("click", () => {
   state.page = Math.max(1, state.page - 1);
   renderVendas();
 });
-$("page-next").addEventListener("click", () => {
+$("page-next")?.addEventListener("click", () => {
   state.page += 1;
   renderVendas();
 });
 
-$("export-csv-btn").addEventListener("click", () => {
+$("export-csv-btn")?.addEventListener("click", () => {
   const list = getFilteredVendas();
   if (!list.length) return toast("Sem dados para exportar.", true);
   const header = ["Data", "Produto", "Cliente", "Status", "Qtd", "Custo", "Receita", "Lucro"];
@@ -1003,7 +1024,7 @@ $("export-csv-btn").addEventListener("click", () => {
 });
 
 // Estoque
-$("stock-form").addEventListener("submit", async (e) => {
+$("stock-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("stock-error", "");
   const user = auth.currentUser;
@@ -1032,6 +1053,7 @@ $("stock-form").addEventListener("submit", async (e) => {
   }
 });
 function renderEstoque() {
+  if (!$("stock-grid")) return;
   $("stock-empty").hidden = state.estoque.length > 0;
   $("stock-grid").innerHTML = state.estoque
     .map((r) => {
@@ -1049,7 +1071,7 @@ function renderEstoque() {
     })
     .join("");
 }
-$("stock-grid").addEventListener("click", async (e) => {
+$("stock-grid")?.addEventListener("click", async (e) => {
   const rolo = state.estoque.find((r) => r.id === (e.target.dataset.editStk || e.target.dataset.delStk));
   if (!rolo) return;
   if (e.target.dataset.editStk) {
@@ -1078,9 +1100,9 @@ let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  $("install-btn").hidden = false;
+  if ($("install-btn")) $("install-btn").hidden = false;
 });
-$("install-btn").addEventListener("click", async () => {
+$("install-btn")?.addEventListener("click", async () => {
   if (!deferredPrompt) return;
   deferredPrompt.prompt();
   await deferredPrompt.userChoice;
