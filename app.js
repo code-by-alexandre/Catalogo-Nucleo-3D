@@ -986,4 +986,143 @@ $("sales-body")?.addEventListener("change", async (e) => {
   try {
     const batch = writeBatch(db);
     batch.update(doc(db, COL_VENDAS, id), { status: e.target.value, updatedAt: serverTimestamp() });
-    apply
+    applyStockDeltas(batch, sale, { ...sale, status: e.target.value });
+    await batch.commit();
+    toast("Status atualizado.");
+  } catch (err) {
+    toast(`Erro ao atualizar status: ${err.message}`, true);
+  }
+});
+
+["flt-periodo", "flt-status", "flt-de", "flt-ate", "page-size"].forEach((id) => {
+  $(id)?.addEventListener("change", () => {
+    $("flt-custom").hidden = $("flt-periodo").value !== "custom";
+    state.page = 1;
+    renderVendas();
+  });
+});
+$("flt-busca")?.addEventListener("input", () => {
+  state.page = 1;
+  renderVendas();
+});
+$("flt-clear")?.addEventListener("click", () => {
+  $("flt-periodo").value = "todos";
+  $("flt-status").value = "";
+  $("flt-busca").value = "";
+  $("flt-custom").hidden = true;
+  renderVendas();
+});
+$("page-prev")?.addEventListener("click", () => {
+  state.page = Math.max(1, state.page - 1);
+  renderVendas();
+});
+$("page-next")?.addEventListener("click", () => {
+  state.page += 1;
+  renderVendas();
+});
+
+$("export-csv-btn")?.addEventListener("click", () => {
+  const list = getFilteredVendas();
+  if (!list.length) return toast("Sem dados para exportar.", true);
+  const header = ["Data", "Produto", "Cliente", "Status", "Qtd", "Custo", "Receita", "Lucro"];
+  const rows = list.map((v) => [fmtDateTime(v._ms), v.nome, v.cliente, v.status, v.quantidade, v.custoTotal, v.receita, v.receita - v.custoTotal].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";"));
+  const blob = new Blob(["\uFEFF" + [header.join(";"), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "nucleo3d-vendas.csv";
+  a.click();
+});
+
+// Estoque
+$("stock-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showError("stock-error", "");
+  const user = auth.currentUser;
+  if (!user) return;
+  const pesoInicial = readNum("stk-peso");
+  const restanteRaw = $("stk-restante").value.trim();
+  const payload = {
+    uid: user.uid,
+    nome: $("stk-nome").value.trim(),
+    material: $("stk-material").value.trim(),
+    pesoInicial,
+    preco: readNum("stk-preco"),
+    restante: restanteRaw === "" ? pesoInicial : readNum("stk-restante"),
+  };
+  try {
+    if (state.editingStockId) {
+      await updateDoc(doc(db, COL_ESTOQUE, state.editingStockId), payload);
+      state.editingStockId = null;
+    } else {
+      await addDoc(collection(db, COL_ESTOQUE), { ...payload, createdAt: serverTimestamp() });
+    }
+    $("stock-form").reset();
+    toast("Rolo salvo!");
+  } catch (err) {
+    showError("stock-error", err.message || "Falha ao salvar rolo.");
+  }
+});
+function renderEstoque() {
+  if (!$("stock-grid")) return;
+  $("stock-empty").hidden = state.estoque.length > 0;
+  $("stock-grid").innerHTML = state.estoque
+    .map((r) => {
+      const pct = r.pesoInicial > 0 ? Math.max(0, Math.min(100, (r.restante / r.pesoInicial) * 100)) : 0;
+      return `
+        <article class="stock-card ${pct <= 20 ? "low" : ""}">
+          <div class="stock-head"><h3>${esc(r.nome)}</h3><span class="pill">${esc(r.material)}</span></div>
+          <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+          <div class="stock-meta"><span>${fmtNum(r.restante)} g / ${fmtNum(r.pesoInicial)} g</span><span>${fmtMoney((r.preco / Math.max(1, r.pesoInicial)) * 1000)}/kg</span></div>
+          <div class="stock-actions">
+            <button class="btn btn-secondary btn-sm" data-edit-stk="${esc(r.id)}">Editar</button>
+            <button class="btn btn-danger btn-sm" data-del-stk="${esc(r.id)}">Excluir</button>
+          </div>
+        </article>`;
+    })
+    .join("");
+}
+$("stock-grid")?.addEventListener("click", async (e) => {
+  const rolo = state.estoque.find((r) => r.id === (e.target.dataset.editStk || e.target.dataset.delStk));
+  if (!rolo) return;
+  if (e.target.dataset.editStk) {
+    state.editingStockId = rolo.id;
+    $("stk-nome").value = rolo.nome;
+    $("stk-material").value = rolo.material;
+    $("stk-peso").value = String(rolo.pesoInicial);
+    $("stk-preco").value = String(rolo.preco);
+    $("stk-restante").value = String(rolo.restante);
+  }
+  if (e.target.dataset.delStk && window.confirm(`Excluir rolo "${rolo.nome}"?`)) {
+    try {
+      await deleteDoc(doc(db, COL_ESTOQUE, rolo.id));
+      toast("Rolo removido.");
+    } catch (err) {
+      toast(`Erro ao remover rolo: ${err.message}`, true);
+    }
+  }
+});
+
+// PWA
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if ($("install-btn")) $("install-btn").hidden = false;
+});
+$("install-btn")?.addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  $("install-btn").hidden = true;
+});
+
+startPublicListeners();
+startPublicMetricsListener();
+trackVisitOncePerSession();
+applyStoreInfo();
+renderCart();
+updatePreview();
