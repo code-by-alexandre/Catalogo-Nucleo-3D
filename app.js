@@ -37,6 +37,9 @@ const DOC_VITRINE_PUBLICA = doc(db, "config_publica", "nucleo3d");
 const DOC_METRICAS_PUBLICAS = doc(db, "metricas_publicas", "resumo");
 const VISIT_SESSION_KEY = "nucleo3d_visit_counted_v2";
 
+// Regra fixa e não alterável: horas * R$ 1,50
+const ENERGIA_POR_HORA = 1.5;
+
 const $ = (id) => document.getElementById(id);
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -98,11 +101,11 @@ function showError(id, msg) {
   el.hidden = !msg;
 }
 
-function calcular({ peso, precoRolo, perdaPct, horas, watts, tarifa, deprecHora, extras, maoObra, taxaPct, precoVenda, quantidade }) {
+function calcular({ peso, precoRolo, perdaPct, horas, deprecHora, extras, maoObra, taxaPct, precoVenda, quantidade }) {
   const q = Math.max(1, quantidade || 1);
   const gramasUn = peso * (1 + perdaPct / 100);
   const filamentoUn = (gramasUn / 1000) * precoRolo;
-  const energiaUn = (watts / 1000) * horas * tarifa;
+  const energiaUn = horas * ENERGIA_POR_HORA;
   const outrosUn = deprecHora * horas + extras + maoObra;
   const taxaUn = precoVenda * (taxaPct / 100);
   const baseUn = filamentoUn + energiaUn + outrosUn;
@@ -134,8 +137,6 @@ const DEFAULT_CONFIG = {
   validadeDias: 7,
   precoRolo: 110,
   perdaPct: 5,
-  watts: 150,
-  tarifa: 0.95,
   deprecHora: 1.5,
   extras: 0,
   maoObra: 0,
@@ -155,9 +156,16 @@ const state = {
   editingSaleId: null,
   editingProductId: null,
   editingStockId: null,
+  activeCategory: "TODAS",
   page: 1,
   lastSuggested: null,
+  metricsDocSales: 0,
 };
+
+function totalGeralVendasCatalogo() {
+  const somaItens = state.catalogo.reduce((acc, p) => acc + Math.max(0, Math.floor(num(p.vendidos))), 0);
+  return Math.max(state.metricsDocSales, somaItens);
+}
 
 function startPublicListeners() {
   if (state.publicUnsub) state.publicUnsub();
@@ -169,8 +177,10 @@ function startPublicListeners() {
         .map((d) => ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id }))
         .filter((p) => p.publico !== false)
         .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      renderCategoryTabs();
       renderCatalogo();
       renderProductSelect();
+      updatePublicSalesCounter();
     },
     (err) => {
       console.error("Erro ao carregar catálogo público:", err);
@@ -198,16 +208,23 @@ function startPublicListeners() {
   };
 }
 
+function updatePublicSalesCounter() {
+  if ($("public-sales-count")) {
+    $("public-sales-count").textContent = totalGeralVendasCatalogo().toLocaleString("pt-BR");
+  }
+}
+
 function startPublicMetricsListener() {
   onSnapshot(
     DOC_METRICAS_PUBLICAS,
     (snap) => {
       const data = snap.data() || {};
-      if ($("public-sales-count")) $("public-sales-count").textContent = num(data.vendasRealizadas).toLocaleString("pt-BR");
+      state.metricsDocSales = Math.max(0, Math.floor(num(data.vendasRealizadas)));
+      updatePublicSalesCounter();
       if ($("public-visits-count")) $("public-visits-count").textContent = num(data.acessos).toLocaleString("pt-BR");
     },
     () => {
-      if ($("public-sales-count")) $("public-sales-count").textContent = "0";
+      updatePublicSalesCounter();
       if ($("public-visits-count")) $("public-visits-count").textContent = "0";
     }
   );
@@ -218,9 +235,7 @@ async function trackVisitOncePerSession() {
   sessionStorage.setItem(VISIT_SESSION_KEY, "1");
   try {
     await setDoc(DOC_METRICAS_PUBLICAS, { acessos: increment(1), atualizadoEm: serverTimestamp() }, { merge: true });
-  } catch {
-    // silencioso se bloqueado por regra
-  }
+  } catch {}
 }
 
 function applyStoreInfo() {
@@ -470,8 +485,6 @@ function fillConfigForm() {
   $("cfg-validade").value = String(c.validadeDias ?? 7);
   $("cfg-rolo").value = String(c.precoRolo ?? 110);
   $("cfg-perda").value = String(c.perdaPct ?? 5);
-  $("cfg-watts").value = String(c.watts ?? 150);
-  $("cfg-tarifa").value = String(c.tarifa ?? 0.95);
   $("cfg-deprec").value = String(c.deprecHora ?? 1.5);
   $("cfg-extras").value = String(c.extras ?? 0);
   $("cfg-maoobra").value = String(c.maoObra ?? 0);
@@ -497,8 +510,7 @@ $("config-form")?.addEventListener("submit", async (e) => {
     validadeDias: Math.max(1, Math.round(readNum("cfg-validade"))),
     precoRolo: readNum("cfg-rolo"),
     perdaPct: readNum("cfg-perda"),
-    watts: readNum("cfg-watts"),
-    tarifa: readNum("cfg-tarifa"),
+    energiaPorHora: ENERGIA_POR_HORA,
     deprecHora: readNum("cfg-deprec"),
     extras: readNum("cfg-extras"),
     maoObra: readNum("cfg-maoobra"),
@@ -516,12 +528,53 @@ $("config-form")?.addEventListener("submit", async (e) => {
   }
 });
 
-// Catálogo
+// Abas de categoria e catálogo público
+function renderCategoryTabs() {
+  const wrap = $("cat-tabs");
+  if (!wrap) return;
+  const categorias = [...new Set(state.catalogo.map((p) => String(p.categoria || p.material || "Geral").trim()).filter(Boolean))];
+  const tabs = ["TODAS", ...categorias];
+  if (state.activeCategory !== "TODAS" && !categorias.includes(state.activeCategory)) {
+    state.activeCategory = "TODAS";
+  }
+  wrap.innerHTML = tabs
+    .map((cat) => {
+      const label = cat === "TODAS" ? "Todas as categorias" : cat;
+      const active = state.activeCategory === cat ? "active" : "";
+      return `<button type="button" class="cat-tab ${active}" role="tab" data-cat-tab="${esc(cat)}">${esc(label)}</button>`;
+    })
+    .join("");
+}
+
+$("cat-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-cat-tab]");
+  if (!btn) return;
+  state.activeCategory = btn.dataset.catTab;
+  renderCategoryTabs();
+  renderCatalogo();
+});
+
 function renderCatalogo() {
   const grid = $("catalog-grid");
   if (!grid) return;
   const busca = ($("cat-busca")?.value || "").trim().toLowerCase();
-  const lista = state.catalogo.filter((p) => !busca || `${p.nome} ${p.material} ${p.descricao}`.toLowerCase().includes(busca));
+  const ordem = $("cat-ordem")?.value || "recentes";
+
+  let lista = state.catalogo.filter((p) => {
+    const cat = String(p.categoria || p.material || "Geral").trim();
+    if (state.activeCategory !== "TODAS" && cat !== state.activeCategory) return false;
+    if (busca && !`${p.nome} ${cat} ${p.material} ${p.descricao}`.toLowerCase().includes(busca)) return false;
+    return true;
+  });
+
+  if (ordem === "mais_vendidos") {
+    lista = [...lista].sort((a, b) => Math.floor(num(b.vendidos)) - Math.floor(num(a.vendidos)));
+  } else if (ordem === "menor_preco") {
+    lista = [...lista].sort((a, b) => num(a.precoSugerido) - num(b.precoSugerido));
+  } else if (ordem === "maior_preco") {
+    lista = [...lista].sort((a, b) => num(b.precoSugerido) - num(a.precoSugerido));
+  }
+
   if ($("catalog-empty")) $("catalog-empty").hidden = lista.length > 0;
   const c = state.config;
 
@@ -531,13 +584,12 @@ function renderCatalogo() {
       const horas = num(p.horas);
       const preco = num(p.precoSugerido);
       const vendidos = Math.max(0, Math.floor(num(p.vendidos)));
+      const categoria = String(p.categoria || p.material || "Geral").trim();
       const calc = calcular({
         peso,
         precoRolo: num(c.precoRolo),
         perdaPct: num(c.perdaPct),
         horas,
-        watts: num(c.watts),
-        tarifa: num(c.tarifa),
         deprecHora: num(c.deprecHora),
         extras: num(c.extras),
         maoObra: num(c.maoObra),
@@ -550,13 +602,16 @@ function renderCatalogo() {
         <article class="product-card">
           <div class="product-media">
             <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-img="1" />
-            <span class="tag">${esc(p.material || "3D")}</span>
+            <span class="tag">${esc(categoria)}</span>
           </div>
           <div class="product-body">
+            <div class="product-meta-line">
+              <span>Material: ${esc(p.material || "3D")}</span>
+              <strong>${vendidos} ${vendidos === 1 ? "venda" : "vendas"}</strong>
+            </div>
             <h3 class="product-title">${esc(p.nome)}</h3>
             <p class="product-desc">${esc(p.descricao || "")}</p>
             <div class="product-price">${fmtMoney(preco)}</div>
-            <div class="muted small">${vendidos} ${vendidos === 1 ? "venda realizada" : "vendas realizadas"}</div>
             <div class="metrics admin-only" ${state.user ? "" : "hidden"}>
               <div><span>Peso</span><strong>${fmtNum(peso)} g</strong></div>
               <div><span>Tempo</span><strong>${fmtNum(horas)} h</strong></div>
@@ -578,24 +633,21 @@ function renderCatalogo() {
     .join("");
 
   grid.querySelectorAll('img[data-fallback-img="1"]').forEach((imgEl) => {
-    imgEl.addEventListener(
-      "error",
-      () => {
-        const stage = Number(imgEl.dataset.fallbackStage || "0");
-        if (stage === 0) {
-          imgEl.dataset.fallbackStage = "1";
-          imgEl.src = PLACEHOLDER_IMG;
-        } else if (stage === 1) {
-          imgEl.dataset.fallbackStage = "2";
-          imgEl.src = FALLBACK_SVG;
-        }
-      },
-      { once: false }
-    );
+    imgEl.addEventListener("error", () => {
+      const stage = Number(imgEl.dataset.fallbackStage || "0");
+      if (stage === 0) {
+        imgEl.dataset.fallbackStage = "1";
+        imgEl.src = PLACEHOLDER_IMG;
+      } else if (stage === 1) {
+        imgEl.dataset.fallbackStage = "2";
+        imgEl.src = FALLBACK_SVG;
+      }
+    });
   });
 }
 
 $("cat-busca")?.addEventListener("input", renderCatalogo);
+$("cat-ordem")?.addEventListener("change", renderCatalogo);
 
 $("catalog-grid")?.addEventListener("click", async (e) => {
   const addId = e.target.closest("[data-add-cart]")?.dataset.addCart;
@@ -622,6 +674,7 @@ $("catalog-grid")?.addEventListener("click", async (e) => {
     if (!prod) return;
     state.editingProductId = prod.id;
     $("cat-nome").value = prod.nome || "";
+    $("cat-categoria").value = prod.categoria || prod.material || "";
     $("cat-material").value = prod.material || "";
     $("cat-peso").value = String(num(prod.peso));
     $("cat-horas").value = String(num(prod.horas));
@@ -629,6 +682,7 @@ $("catalog-grid")?.addEventListener("click", async (e) => {
     $("cat-imagem").value = prod.imagem || "";
     $("cat-descricao").value = prod.descricao || "";
     $("cat-cancel").hidden = false;
+    $("catalog-form-card")?.scrollIntoView({ behavior: "smooth" });
   }
   const delId = e.target.closest("[data-del-prod]")?.dataset.delProd;
   if (delId && window.confirm("Excluir produto do catálogo?")) {
@@ -641,24 +695,33 @@ $("catalog-grid")?.addEventListener("click", async (e) => {
   }
 });
 
+$("cat-cancel")?.addEventListener("click", () => {
+  state.editingProductId = null;
+  $("catalog-form").reset();
+  $("cat-cancel").hidden = true;
+});
+
 $("catalog-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("catalog-error", "");
   const user = auth.currentUser;
   if (!user) return;
   const rawImg = $("cat-imagem").value.trim();
+  const categoria = $("cat-categoria").value.trim();
+  const material = $("cat-material").value.trim();
   const payload = {
     uid: user.uid,
     publico: true,
     nome: $("cat-nome").value.trim(),
-    material: $("cat-material").value.trim(),
+    categoria,
+    material,
     peso: readNum("cat-peso"),
     horas: readNum("cat-horas"),
     precoSugerido: readNum("cat-preco"),
     imagem: rawImg ? resolveImageUrl(rawImg) : "",
     descricao: $("cat-descricao").value.trim(),
   };
-  if (!payload.nome || !payload.material) return showError("catalog-error", "Preencha nome e material.");
+  if (!payload.nome || !categoria || !material) return showError("catalog-error", "Preencha nome, categoria e material.");
 
   try {
     if (state.editingProductId) {
@@ -693,8 +756,7 @@ function readSaleForm() {
     horas: readNum("sale-horas"),
     precoRolo: readNum("sale-rolo"),
     perdaPct: readNum("sale-perda"),
-    watts: readNum("sale-watts"),
-    tarifa: readNum("sale-tarifa"),
+    energiaPorHora: ENERGIA_POR_HORA,
     deprecHora: readNum("sale-deprec"),
     extras: readNum("sale-extras"),
     maoObra: readNum("sale-maoobra"),
@@ -711,8 +773,6 @@ function applyConfigToSaleForm() {
   if (!$("sale-rolo")) return;
   $("sale-rolo").value = String(c.precoRolo);
   $("sale-perda").value = String(c.perdaPct);
-  $("sale-watts").value = String(c.watts);
-  $("sale-tarifa").value = String(c.tarifa);
   $("sale-deprec").value = String(c.deprecHora);
   $("sale-extras").value = String(c.extras);
   $("sale-maoobra").value = String(c.maoObra);
@@ -956,8 +1016,6 @@ $("sales-body")?.addEventListener("click", async (e) => {
     $("sale-horas").value = String(sale.horas);
     $("sale-rolo").value = String(sale.precoRolo ?? state.config.precoRolo);
     $("sale-perda").value = String(sale.perdaPct ?? state.config.perdaPct);
-    $("sale-watts").value = String(sale.watts ?? state.config.watts);
-    $("sale-tarifa").value = String(sale.tarifa ?? state.config.tarifa);
     $("sale-deprec").value = String(sale.deprecHora ?? state.config.deprecHora);
     $("sale-extras").value = String(sale.extras ?? state.config.extras);
     $("sale-maoobra").value = String(sale.maoObra ?? state.config.maoObra);
