@@ -22,7 +22,6 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-
 html { color-scheme: dark; }
 
 body {
@@ -46,7 +45,6 @@ h3 { font-size: 1.05rem; margin-bottom: 1rem; }
 .center { text-align: center; }
 .empty { padding: 1.5rem 0 0.5rem; }
 
-/* ---------- Marca e logotipo ---------- */
 .brand { display: flex; align-items: center; gap: 0.65rem; }
 .brand h1 { font-size: 1.15rem; }
 .brand-lg { justify-content: center; }
@@ -62,7 +60,6 @@ h3 { font-size: 1.05rem; margin-bottom: 1rem; }
   flex-shrink: 0;
 }
 
-/* ---------- Cabeçalho ---------- */
 .app-header {
   position: sticky;
   top: 0;
@@ -105,19 +102,12 @@ h3 { font-size: 1.05rem; margin-bottom: 1rem; }
 .tab:hover { color: var(--text); }
 .tab.active { background: var(--primary); color: #0b1020; font-weight: 600; }
 
-/* ---------- Faixa institucional / Prazo ---------- */
 .store-hero {
   border-bottom: 1px solid var(--border);
   background: linear-gradient(180deg, rgba(23, 26, 35, 0.88), rgba(15, 17, 23, 0.75));
   padding: 1.25rem 0;
 }
-.hero-grid {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-}
+.hero-grid { display: flex; justify-content: space-between; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
 .hero-grid h2 { margin: 0.55rem 0 0.35rem; }
 .hero-grid p { margin: 0; }
 
@@ -134,7 +124,6 @@ h3 { font-size: 1.05rem; margin-bottom: 1rem; }
 .public-metric-item span { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .public-metric-item strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 
-/* ---------- Login / Modal ADM ---------- */
 .login-card {
   width: 100%;
   max-width: 420px;
@@ -147,16 +136,9 @@ h3 { font-size: 1.05rem; margin-bottom: 1rem; }
   gap: 0.95rem;
 }
 
-.modal-card {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  max-width: 440px;
-  width: calc(100% - 2rem);
-}
+.modal-card { border: 0; background: transparent; padding: 0; max-width: 440px; width: calc(100% - 2rem); }
 .modal-card::backdrop { background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px); }
 
-/* ---------- Layout ---------- */
 .container { max-width: 1240px; margin: 0 auto; padding: 1.5rem 1.25rem 3.5rem; }
 .tab-panel { display: grid; gap: 1.25rem; align-content: start; }
 
@@ -172,15 +154,34 @@ h3 { font-size: 1.05rem; margin-bottom: 1rem; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .section-head h2 { margin: 0; }
 
-/* ---------- Filtros ---------- */
+/* Abas de categoria do catálogo */
+.category-tabs {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.cat-tab {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.cat-tab:hover { color: var(--text); border-color: var(--primary); }
+.cat-tab.active { background: var(--primary); color: #0b1020; border-color: var(--primary); font-weight: 700; }
+
 .filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; padding: 1.1rem 1.25rem; }
 .filters .field { min-width: 150px; }
 .filters .grow { flex: 1 1 220px; }
 .flt-custom { display: flex; gap: 1rem; flex-wrap: wrap; }
 .filter-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
 .filter-actions input[type="search"] { width: auto; min-width: 220px; }
+.filter-actions select { width: auto; min-width: 165px; }
 
-/* ---------- KPIs ---------- */
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
 .kpi {
   background: linear-gradient(160deg, var(--surface-2), var(--surface));
@@ -193,7 +194,6 @@ h3 { font-size: 1.05rem; margin-bottom: 1rem; }
 .kpi-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .kpi-value { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 
-/* ---------- Formulários ---------- */
 .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 0.5rem; }
 .span-2 { grid-column: span 2; }
 .span-3 { grid-column: span 3; }
@@ -217,6 +217,7 @@ input, select, textarea {
   font: inherit;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+input:disabled { opacity: 0.75; cursor: not-allowed; }
 textarea { resize: vertical; }
 input:focus, select:focus, textarea:focus {
   outline: none;
@@ -251,7 +252,6 @@ input:focus, select:focus, textarea:focus {
 
 .actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; flex-wrap: wrap; }
 
-/* ---------- Botões ---------- */
 .btn {
   border: 1px solid transparent;
   border-radius: 10px;
@@ -279,15 +279,9 @@ input:focus, select:focus, textarea:focus {
 .btn-danger { background: rgba(255, 107, 107, 0.12); color: var(--danger); border-color: rgba(255, 107, 107, 0.35); }
 .btn-danger:hover { background: rgba(255, 107, 107, 0.22); }
 .btn-sm { padding: 0.42rem 0.72rem; font-size: 0.82rem; }
-
-.btn-whatsapp {
-  background: var(--whatsapp);
-  border-color: var(--whatsapp);
-  color: #06210f;
-}
+.btn-whatsapp { background: var(--whatsapp); border-color: var(--whatsapp); color: #06210f; }
 .btn-whatsapp:hover { background: var(--whatsapp-hover); border-color: var(--whatsapp-hover); }
 
-/* ---------- Pré-visualização do cálculo ---------- */
 .preview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -317,11 +311,9 @@ input:focus, select:focus, textarea:focus {
 .suggest div { display: grid; }
 .suggest strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 
-/* ---------- Gráficos ---------- */
 .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .chart-box { position: relative; height: 280px; }
 
-/* ---------- Tabela ---------- */
 .table-wrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 1100px; }
 .table th, .table td { padding: 0.65rem 0.7rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
@@ -336,7 +328,6 @@ input:focus, select:focus, textarea:focus {
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
 .pager-btns { display: flex; gap: 0.5rem; }
 
-/* ---------- Catálogo ---------- */
 .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1.25rem; }
 
 .product-card {
@@ -362,20 +353,10 @@ input:focus, select:focus, textarea:focus {
   align-items: center;
   justify-content: center;
 }
-.product-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  display: block;
-}
-.product-media.contain img {
-  object-fit: contain;
-  padding: 0.5rem;
-}
+.product-media img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 
 .tag, .pill {
-  background: rgba(15, 17, 23, 0.82);
+  background: rgba(15, 17, 23, 0.85);
   border: 1px solid var(--border);
   backdrop-filter: blur(6px);
   padding: 0.2rem 0.65rem;
@@ -388,7 +369,8 @@ input:focus, select:focus, textarea:focus {
 }
 .tag { position: absolute; top: 0.6rem; left: 0.6rem; }
 
-.product-body { padding: 1rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: 0.65rem; flex: 1; }
+.product-body { padding: 1rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: 0.55rem; flex: 1; }
+.product-meta-line { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; color: var(--muted); }
 .product-title { font-size: 1.05rem; margin: 0; }
 .product-desc { margin: 0; color: var(--muted); font-size: 0.88rem; flex: 1; white-space: pre-line; }
 .product-price { font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -413,7 +395,6 @@ body.vitrine #catalog-form-card,
 body.vitrine .metrics,
 body.vitrine .admin-actions { display: none !important; }
 
-/* ---------- Detalhes (dialog) ---------- */
 dialog.details {
   max-width: 540px;
   width: calc(100% - 2rem);
@@ -428,7 +409,6 @@ dialog.details::backdrop { background: rgba(0, 0, 0, 0.72); backdrop-filter: blu
 dialog.details .product-card { box-shadow: none; border: 0; margin-bottom: 0.75rem; }
 dialog.details .product-card:hover { transform: none; }
 
-/* ---------- Carrinho lateral ---------- */
 .cart-drawer {
   position: fixed;
   top: 0;
@@ -444,47 +424,16 @@ dialog.details .product-card:hover { transform: none; }
   gap: 1rem;
   box-shadow: var(--shadow);
 }
-.cart-head, .cart-item, .cart-total {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.6rem;
-}
+.cart-head, .cart-item, .cart-total { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
 .cart-head h3 { margin: 0; }
-.cart-items {
-  flex: 1;
-  overflow-y: auto;
-  display: grid;
-  gap: 0.75rem;
-  align-content: start;
-  padding-right: 0.15rem;
-}
-.cart-item {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.7rem 0.8rem;
-}
+.cart-items { flex: 1; overflow-y: auto; display: grid; gap: 0.75rem; align-content: start; padding-right: 0.15rem; }
+.cart-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.8rem; }
 .cart-qtd { display: flex; align-items: center; gap: 0.45rem; }
-.cart-footer {
-  display: grid;
-  gap: 0.6rem;
-  border-top: 1px solid var(--border);
-  padding-top: 0.9rem;
-}
+.cart-footer { display: grid; gap: 0.6rem; border-top: 1px solid var(--border); padding-top: 0.9rem; }
 .cart-total { font-size: 1.1rem; }
 
-/* ---------- Estoque ---------- */
 .stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
-.stock-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.1rem 1.2rem;
-  display: grid;
-  gap: 0.7rem;
-  box-shadow: var(--shadow);
-}
+.stock-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.2rem; display: grid; gap: 0.7rem; box-shadow: var(--shadow); }
 .stock-card.low { border-color: rgba(255, 200, 87, 0.55); }
 .stock-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
 .stock-head h3 { margin: 0; font-size: 1rem; }
@@ -495,28 +444,14 @@ dialog.details .product-card:hover { transform: none; }
 .stock-actions { display: flex; gap: 0.5rem; }
 .stock-actions .btn { flex: 1; }
 
-/* ---------- Rodapé da loja ---------- */
-.store-footer {
-  border-top: 1px solid var(--border);
-  padding: 1.5rem 0 2.5rem;
-  margin-top: 2rem;
-  background: var(--surface);
-}
+.store-footer { border-top: 1px solid var(--border); padding: 1.5rem 0 2.5rem; margin-top: 2rem; background: var(--surface); }
 .footer-brand { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
 .footer-brand p { margin: 0.15rem 0 0; }
 .store-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
-.store-info > div {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.8rem 0.9rem;
-  display: grid;
-  gap: 0.2rem;
-}
+.store-info > div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 0.9rem; display: grid; gap: 0.2rem; }
 .store-info a { color: var(--primary-hover); text-decoration: none; }
 .store-info a:hover { text-decoration: underline; }
 
-/* ---------- Toast ---------- */
 .toast {
   position: fixed;
   right: 1.25rem;
@@ -532,7 +467,6 @@ dialog.details .product-card:hover { transform: none; }
 }
 .toast.error { border-left-color: var(--danger); }
 
-/* ---------- Responsivo ---------- */
 @media (max-width: 960px) {
   .chart-grid { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: repeat(2, 1fr); }
@@ -549,7 +483,7 @@ dialog.details .product-card:hover { transform: none; }
   .form-grid { grid-template-columns: 1fr; }
   .span-2, .span-3 { grid-column: auto; }
   .kpi-value { font-size: 1.3rem; }
-  .filters .field, .filter-actions, .filter-actions input[type="search"] { width: 100%; }
+  .filters .field, .filter-actions, .filter-actions input[type="search"], .filter-actions select { width: 100%; }
   .filter-actions .btn { flex: 1; }
   .chart-box { height: 240px; }
 }
