@@ -65,6 +65,10 @@ grade?.addEventListener("click", (e) => {
   const card = e.target.closest(".product-card");
   if (card && !e.target.closest("button, a")) abrirDetalhes(card);
 });
+document.getElementById("campeoes-grid")?.addEventListener("click", (e) => {
+  const card = e.target.closest(".product-card");
+  if (card && !e.target.closest("button, a")) abrirDetalhes(card);
+});
 
 janela.addEventListener("click", (e) => {
   if (e.target === janela) return janela.close();
@@ -87,6 +91,8 @@ if (painel) {
     ["unicos", "Visitantes únicos (ADM)"],
     ["pedidos", "Pedidos WhatsApp (ADM)"],
     ["consultas", "Consultas WhatsApp (ADM)"],
+    ["produtos", "Cliques em produtos (ADM)"],
+    ["compartilhamentos", "Compartilhamentos (ADM)"],
   ]) {
     const item = document.createElement("div");
     item.className = "public-metric-item";
@@ -148,6 +154,8 @@ onAuthStateChanged(auth, (user) => {
     (snap) => {
       if (contadores.pedidos) contadores.pedidos.valor.textContent = fmt(snap.data()?.pedidos);
       if (contadores.consultas) contadores.consultas.valor.textContent = fmt(snap.data()?.consultas);
+      if (contadores.produtos) contadores.produtos.valor.textContent = fmt(snap.data()?.produtos);
+      if (contadores.compartilhamentos) contadores.compartilhamentos.valor.textContent = fmt(snap.data()?.compartilhamentos);
     },
     () => {}
   );
@@ -160,10 +168,15 @@ onAuthStateChanged(auth, (user) => {
 document.addEventListener(
   "click",
   (e) => {
+    if (auth.currentUser) return;
+    const registrar = (campo) =>
+      setDoc(CLIQUES_DOC, { [campo]: increment(1), atualizadoEm: serverTimestamp() }, { merge: true }).catch(() => {});
     const link = e.target.closest('a[href^="https://wa.me/"]');
-    if (!link || auth.currentUser) return;
-    const campo = link.id === "cart-send" ? "pedidos" : "consultas";
-    setDoc(CLIQUES_DOC, { [campo]: increment(1), atualizadoEm: serverTimestamp() }, { merge: true }).catch(() => {});
+    if (link) return registrar(link.id === "cart-send" ? "pedidos" : "consultas");
+    if (e.target.closest("[data-share-prod]")) return registrar("compartilhamentos");
+    if (e.target.closest("[data-add-cart]") || e.target.closest("#catalog-grid .product-card, #campeoes-grid .product-card")) {
+      registrar("produtos");
+    }
   },
   true
 );

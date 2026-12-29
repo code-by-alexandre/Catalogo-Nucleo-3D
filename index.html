@@ -4,12 +4,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
-  <meta name="description" content="Catálogo da Núcleo 3D: peças personalizadas, utilitárias e decorativas em impressão 3D, feitas sob medida em João Pessoa - PB. Encomende pelo WhatsApp." />
-  <meta property="og:title" content="Núcleo 3D — Catálogo" />
+  <meta name="description" content="Impressão 3D em João Pessoa - PB: peças personalizadas, miniaturas, decoração e presentes sob medida na Núcleo 3D. Veja o catálogo e encomende pelo WhatsApp." />
+  <meta property="og:title" content="Núcleo 3D — Impressão 3D em João Pessoa" />
   <meta property="og:description" content="Peças personalizadas em impressão 3D, feitas sob medida em João Pessoa - PB. Feito em camadas, pensando com você." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="store-logo.png" />
-  <title>Núcleo 3D — Catálogo</title>
+  <title>Núcleo 3D — Impressão 3D em João Pessoa | Catálogo</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": "Núcleo 3D",
+    "slogan": "Feito em camadas, pensando com você",
+    "description": "Peças personalizadas em impressão 3D, feitas sob medida em João Pessoa - PB.",
+    "url": "https://code-by-alexandre.github.io/Catalogo-Nucleo-3D/",
+    "image": "https://code-by-alexandre.github.io/Catalogo-Nucleo-3D/store-logo.png",
+    "telephone": "+55 83 99318-2508",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "João Pessoa",
+      "addressRegion": "PB",
+      "addressCountry": "BR"
+    },
+    "areaServed": "João Pessoa - PB",
+    "sameAs": ["https://instagram.com/onucleo_3d"]
+  }
+  </script>
 
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="store-logo.png" />
@@ -52,13 +72,20 @@
 
   <section class="store-hero">
     <div class="container hero-grid">
-      <div>
+      <div class="hero-copy">
         <span class="pill">Impressão 3D Sob Medida · João Pessoa - PB</span>
         <h2>Peças personalizadas, utilitárias e decorativas com acabamento de precisão</h2>
         <p class="muted">
           Prazo estimado de finalização: <strong id="store-prazo-text">3 a 7 dias úteis</strong> (varia conforme volume, fila de impressão e personalização).
         </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#catalogo">Ver peças</a>
+          <a class="btn btn-whatsapp" href="https://wa.me/5583993182508?text=Ol%C3%A1!%20Tenho%20uma%20ideia%20de%20pe%C3%A7a%20sob%20medida%20em%20impress%C3%A3o%203D%20e%20quero%20um%20or%C3%A7amento.%20Posso%20te%20mandar%20uma%20foto%20de%20refer%C3%AAncia%3F" target="_blank" rel="noopener noreferrer">Tenho uma ideia</a>
+        </div>
       </div>
+      <figure class="hero-photo">
+        <img src="Maria%20sentada.webp" alt="Miniatura de Maria impressa em 3D pela Núcleo 3D" loading="eager" />
+      </figure>
       <div class="public-metrics" aria-label="Indicadores da loja">
         <div class="public-metric-item">
           <span>Vendas realizadas</span>
@@ -117,7 +144,15 @@
   <main class="container">
     <!-- CATÁLOGO PÚBLICO -->
     <section id="tab-catalogo" class="tab-panel active" role="tabpanel">
-      <div class="section-head">
+      <section id="campeoes" class="campeoes" aria-labelledby="campeoes-titulo" hidden>
+        <div class="section-head">
+          <h2 id="campeoes-titulo">🏆 Campeões de venda</h2>
+          <span class="muted small">Os queridinhos de quem já encomendou</span>
+        </div>
+        <div id="campeoes-grid" class="product-grid campeoes-grid"></div>
+      </section>
+
+      <div class="section-head" id="catalogo">
         <h2>Catálogo de Produtos</h2>
         <div class="filter-actions">
           <input type="search" id="cat-busca" placeholder="Buscar peça, material ou categoria…" />
@@ -206,6 +241,12 @@
           <details><summary>E se a peça vier com defeito?</summary><p class="muted">Fala com a gente no WhatsApp assim que receber, com foto da peça, que resolvemos: reparo, troca ou reembolso conforme o caso.</p></details>
           <details><summary>Vocês fazem uma ideia que não está no catálogo?</summary><p class="muted">Fazemos peças sob medida. Manda sua ideia, foto ou referência no WhatsApp ou no Direct do @onucleo_3d que avaliamos e passamos o orçamento.</p></details>
         </div>
+      </section>
+
+      <section class="info-section ideia-box" aria-labelledby="ideia-titulo">
+        <h2 id="ideia-titulo">💡 Tenho uma ideia</h2>
+        <p class="muted">Não achou a peça que você quer? A gente faz sob medida: manda sua ideia ou uma foto de referência no WhatsApp que avaliamos e passamos o orçamento, sem compromisso.</p>
+        <a class="btn btn-whatsapp" href="https://wa.me/5583993182508?text=Ol%C3%A1!%20Tenho%20uma%20ideia%20de%20pe%C3%A7a%20sob%20medida%20em%20impress%C3%A3o%203D%20e%20quero%20um%20or%C3%A7amento.%20Posso%20te%20mandar%20uma%20foto%20de%20refer%C3%AAncia%3F" target="_blank" rel="noopener noreferrer">Pedir orçamento no WhatsApp</a>
       </section>
     </section>
 

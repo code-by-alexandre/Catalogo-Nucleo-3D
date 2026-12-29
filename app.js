@@ -637,12 +637,120 @@ $("cat-tabs")?.addEventListener("click", (e) => {
 
 const semAcento = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+// Link próprio de cada produto (?produto=<id>), para mandar no story/WhatsApp
+function linkProduto(p) {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("produto", p.id);
+  return url.href;
+}
+
+async function compartilharProduto(p) {
+  const url = linkProduto(p);
+  const dados = { title: `${p.nome} — Núcleo 3D`, text: `${p.nome} por ${fmtMoney(p.precoSugerido)} na Núcleo 3D (impressão 3D em João Pessoa)`, url };
+  try {
+    if (navigator.share) {
+      await navigator.share(dados);
+      return;
+    }
+    throw new Error("sem compartilhamento nativo");
+  } catch (err) {
+    if (err?.name === "AbortError") return;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Link do produto copiado!");
+    } catch {
+      window.prompt("Copie o link do produto:", url);
+    }
+  }
+}
+document.addEventListener("click", (e) => {
+  const shareId = e.target.closest("[data-share-prod]")?.dataset.shareProd;
+  if (!shareId) return;
+  const prod = state.catalogo.find((p) => p.id === shareId);
+  if (prod) compartilharProduto(prod);
+});
+
+// Campeões de venda: top 4 por vendas registradas, acima da grade completa
+function renderCampeoes() {
+  const secao = $("campeoes");
+  const grid = $("campeoes-grid");
+  if (!secao || !grid) return;
+  const top = state.catalogoCarregado
+    ? [...state.catalogo]
+        .filter((p) => Math.floor(num(p.vendidos)) > 0)
+        .sort((a, b) => Math.floor(num(b.vendidos)) - Math.floor(num(a.vendidos)))
+        .slice(0, 4)
+    : [];
+  secao.hidden = top.length === 0;
+  if (!top.length) {
+    grid.innerHTML = "";
+    return;
+  }
+  grid.innerHTML = top
+    .map((p, i) => {
+      const vendidos = Math.max(0, Math.floor(num(p.vendidos)));
+      const img = resolveImageUrl(p.imagem || p.foto || p.imageUrl);
+      return `
+        <article class="product-card" data-produto-id="${esc(p.id)}">
+          <div class="product-media">
+            <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-img="1" />
+            <span class="campeao-badge">${i + 1}º · ${vendidos} ${vendidos === 1 ? "venda" : "vendas"}</span>
+          </div>
+          <div class="product-body">
+            <h3 class="product-title">${esc(p.nome)}</h3>
+            <div class="product-price">${fmtMoney(p.precoSugerido)}</div>
+            <div class="product-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-add-cart="${esc(p.id)}">+ Carrinho</button>
+              <a class="btn btn-whatsapp btn-sm" href="${esc(whatsappItemLink(p))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <button type="button" class="btn btn-ghost btn-sm" data-share-prod="${esc(p.id)}" aria-label="Compartilhar ${esc(p.nome)}">🔗 Compartilhar</button>
+            </div>
+          </div>
+        </article>`;
+    })
+    .join("");
+  grid.querySelectorAll('img[data-fallback-img="1"]').forEach((imgEl) => {
+    imgEl.addEventListener("error", () => {
+      if (!imgEl.dataset.fallbackStage) {
+        imgEl.dataset.fallbackStage = "1";
+        imgEl.src = PLACEHOLDER_IMG;
+      }
+    }, { once: true });
+  });
+}
+$("campeoes-grid")?.addEventListener("click", (e) => {
+  const addId = e.target.closest("[data-add-cart]")?.dataset.addCart;
+  if (!addId) return;
+  const prod = state.catalogo.find((p) => p.id === addId);
+  if (prod) abrirPersonalizacao(prod);
+});
+
+// Ao abrir um link ?produto=<id>, rola até a peça, destaca e abre os detalhes
+let destaqueProdutoFeito = false;
+function destacarProdutoDoLink() {
+  if (destaqueProdutoFeito || !state.catalogoCarregado) return;
+  const id = new URLSearchParams(window.location.search).get("produto");
+  if (!id) {
+    destaqueProdutoFeito = true;
+    return;
+  }
+  const card = document.querySelector(`#catalog-grid [data-produto-id="${CSS.escape(id)}"]`);
+  if (!card) return;
+  destaqueProdutoFeito = true;
+  card.classList.add("destaque");
+  setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+  setTimeout(() => card.click(), 900);
+  setTimeout(() => card.classList.remove("destaque"), 6000);
+}
+
 function renderCatalogo() {
   const grid = $("catalog-grid");
   if (!grid) return;
   if (!state.catalogoCarregado) {
     grid.innerHTML = `<p class="muted center empty">Carregando produtos…</p>`;
     if ($("catalog-empty")) $("catalog-empty").hidden = true;
+    renderCampeoes();
     return;
   }
   const busca = semAcento(($("cat-busca")?.value || "").trim());
@@ -687,7 +795,7 @@ function renderCatalogo() {
       });
       const img = resolveImageUrl(p.imagem || p.foto || p.imageUrl);
       return `
-        <article class="product-card">
+        <article class="product-card" data-produto-id="${esc(p.id)}">
           <div class="product-media">
             <img src="${esc(img)}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-img="1" />
             <span class="tag">${esc(categoria)}</span>
@@ -709,6 +817,7 @@ function renderCatalogo() {
             <div class="product-actions">
               <button type="button" class="btn btn-primary btn-sm" data-add-cart="${esc(p.id)}">+ Carrinho</button>
               <a class="btn btn-whatsapp btn-sm" href="${esc(whatsappItemLink(p))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <button type="button" class="btn btn-ghost btn-sm" data-share-prod="${esc(p.id)}" aria-label="Compartilhar ${esc(p.nome)}">🔗 Compartilhar</button>
             </div>
             <div class="product-actions admin-actions admin-only" ${state.user ? "" : "hidden"}>
               <button type="button" class="btn btn-secondary btn-sm" data-sell="${esc(p.id)}">Vender</button>
@@ -732,6 +841,9 @@ function renderCatalogo() {
       }
     });
   });
+
+  renderCampeoes();
+  destacarProdutoDoLink();
 }
 
 $("cat-busca")?.addEventListener("input", renderCatalogo);
