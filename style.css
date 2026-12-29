@@ -281,6 +281,8 @@ input:focus, select:focus, textarea:focus {
 .btn-sm { padding: 0.42rem 0.72rem; font-size: 0.82rem; }
 .btn-whatsapp { background: var(--whatsapp); border-color: var(--whatsapp); color: #06210f; }
 .btn-whatsapp:hover { background: var(--whatsapp-hover); border-color: var(--whatsapp-hover); }
+.btn-disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+#cart-toggle-btn { white-space: nowrap; }
 
 .preview {
   display: grid;
@@ -487,3 +489,24 @@ dialog.details .product-card:hover { transform: none; }
   .filter-actions .btn { flex: 1; }
   .chart-box { height: 240px; }
 }
+
+/* Como funciona, depoimentos e FAQ */
+.info-section { margin-top: 2.5rem; }
+.info-section > h2 { margin-bottom: 1rem; }
+.steps-grid, .depoimentos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; }
+.step-card, .depoimento-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem; }
+.step-card > strong { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--primary); color: #0b1020; margin-bottom: 0.6rem; }
+.step-card h3, .depoimento-card h3 { margin-bottom: 0.35rem; }
+.step-card p, .depoimento-card p { margin: 0; }
+.depoimento-estrelas { color: var(--warning); letter-spacing: 0.12em; margin-bottom: 0.45rem; }
+.depoimento-autor { margin-top: 0.7rem; font-size: 0.85rem; }
+.avaliar-box, .faq-list details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; margin-top: 0.9rem; }
+.avaliar-box summary, .faq-list summary { cursor: pointer; font-weight: 600; }
+.avaliar-box form { margin-top: 1rem; display: grid; gap: 0.8rem; }
+.faq-list { display: grid; gap: 0.7rem; }
+.faq-list details { margin-top: 0; }
+.faq-list p { margin: 0.6rem 0 0; }
+.avaliacoes-adm { display: grid; gap: 0.8rem; margin-top: 1rem; }
+.avaliacao-adm-item { border: 1px solid var(--border); border-radius: 10px; padding: 0.9rem; display: grid; gap: 0.45rem; }
+.avaliacao-adm-item p { margin: 0; }
+.cart-item-opts { margin-top: 0.25rem; }

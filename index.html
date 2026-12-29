@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1117" />
-  <meta name="description" content="Núcleo 3D — Catálogo" />
+  <meta name="description" content="Catálogo da Núcleo 3D: peças personalizadas, utilitárias e decorativas em impressão 3D, feitas sob medida em João Pessoa - PB. Encomende pelo WhatsApp." />
+  <meta property="og:title" content="Núcleo 3D — Catálogo" />
+  <meta property="og:description" content="Peças personalizadas em impressão 3D, feitas sob medida em João Pessoa - PB. Feito em camadas, pensando com você." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="store-logo.png" />
   <title>Núcleo 3D — Catálogo</title>
 
   <link rel="manifest" href="manifest.webmanifest" />
@@ -41,7 +45,7 @@
       <button id="cart-toggle-btn" class="btn btn-secondary btn-sm" type="button">🛒 Carrinho (<span id="cart-count">0</span>)</button>
       <button id="install-btn" class="btn btn-secondary btn-sm" hidden>⬇ Instalar</button>
       <span id="user-email" class="muted user-email" hidden></span>
-      <button id="open-login-btn" class="btn btn-ghost btn-sm" type="button">Área ADM</button>
+      <button id="open-login-btn" class="btn btn-ghost btn-sm" type="button" hidden>Área ADM</button>
       <button id="logout-btn" class="btn btn-ghost btn-sm" type="button" hidden>Sair</button>
     </div>
   </header>
@@ -58,11 +62,11 @@
       <div class="public-metrics" aria-label="Indicadores da loja">
         <div class="public-metric-item">
           <span>Vendas realizadas</span>
-          <strong id="public-sales-count">0</strong>
+          <strong id="public-sales-count">—</strong>
         </div>
         <div class="public-metric-item">
           <span>Acessos ao site</span>
-          <strong id="public-visits-count">0</strong>
+          <strong id="public-visits-count">—</strong>
         </div>
       </div>
     </div>
@@ -157,9 +161,70 @@
         </form>
       </div>
 
-      <div id="catalog-grid" class="product-grid"></div>
+      <div id="catalog-grid" class="product-grid"><p class="muted center empty">Carregando produtos…</p></div>
       <p id="catalog-empty" class="muted center empty" hidden>Nenhum produto encontrado.</p>
+
+      <section class="info-section" aria-labelledby="como-funciona-titulo">
+        <h2 id="como-funciona-titulo">Como funciona a encomenda</h2>
+        <div class="steps-grid">
+          <article class="step-card"><strong>1</strong><h3>Escolha ou imagine</h3><p class="muted">Escolha uma peça do catálogo ou conte sua ideia. Cor, tamanho e nome podem ser personalizados.</p></article>
+          <article class="step-card"><strong>2</strong><h3>Aprove no WhatsApp</h3><p class="muted">Você recebe o orçamento e combinamos pagamento, prazo e entrega antes de produzir.</p></article>
+          <article class="step-card"><strong>3</strong><h3>Produção e entrega</h3><p class="muted">Prazo estimado de 3 a 7 dias úteis, conforme a fila e a personalização. Retirada em João Pessoa - PB ou envio.</p></article>
+        </div>
+      </section>
+
+      <section class="info-section" aria-labelledby="depoimentos-titulo">
+        <h2 id="depoimentos-titulo">Quem já encomendou</h2>
+        <div id="depoimentos-lista" class="depoimentos-grid"><p class="muted center empty">Carregando depoimentos…</p></div>
+        <details class="avaliar-box">
+          <summary>Já comprou com a gente? Deixe sua avaliação</summary>
+          <form id="avaliacao-form" novalidate>
+            <div class="form-grid">
+              <label class="field"><span>Seu nome</span><input type="text" id="av-nome" maxlength="60" required placeholder="Ex: Maria S." /></label>
+              <label class="field"><span>Bairro / cidade</span><input type="text" id="av-local" maxlength="60" placeholder="Ex: Bancários, João Pessoa" /></label>
+              <label class="field"><span>Produto</span><input type="text" id="av-produto" maxlength="80" placeholder="Ex: Mini Jesus 4 cm" /></label>
+              <label class="field"><span>Nota</span>
+                <select id="av-nota"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select>
+              </label>
+              <label class="field span-3"><span>Como foi sua experiência?</span><textarea id="av-texto" rows="3" maxlength="500" required placeholder="Conta pra gente como ficou a peça…"></textarea></label>
+              <input type="text" id="av-site" tabindex="-1" autocomplete="off" hidden aria-hidden="true" />
+            </div>
+            <p id="avaliacao-msg" class="muted small" role="status"></p>
+            <button type="submit" class="btn btn-primary">Enviar avaliação</button>
+            <p class="muted small">Sua avaliação aparece no site depois de aprovada pela loja.</p>
+          </form>
+        </details>
+      </section>
+
+      <section class="info-section" aria-labelledby="faq-titulo">
+        <h2 id="faq-titulo">Perguntas frequentes</h2>
+        <div class="faq-list">
+          <details><summary>Qual é o prazo de produção?</summary><p class="muted">O prazo estimado é de 3 a 7 dias úteis, conforme o volume, a fila de impressão e a personalização. O prazo da sua peça é confirmado no WhatsApp antes do pagamento.</p></details>
+          <details><summary>Posso personalizar cor, tamanho ou nome?</summary><p class="muted">Pode. Ao adicionar a peça ao carrinho, você informa cor, tamanho e nome ou texto. Se alguma opção mudar o preço, avisamos no orçamento antes de produzir.</p></details>
+          <details><summary>Quais são as formas de pagamento?</summary><p class="muted">PIX, cartão ou marketplace. As condições da sua encomenda são combinadas no WhatsApp.</p></details>
+          <details><summary>Vocês entregam?</summary><p class="muted">Sim: retirada em João Pessoa - PB ou envio. O valor e o prazo da entrega são combinados no WhatsApp conforme o endereço.</p></details>
+          <details><summary>E se a peça vier com defeito?</summary><p class="muted">Fala com a gente no WhatsApp assim que receber, com foto da peça, que resolvemos: reparo, troca ou reembolso conforme o caso.</p></details>
+          <details><summary>Vocês fazem uma ideia que não está no catálogo?</summary><p class="muted">Fazemos peças sob medida. Manda sua ideia, foto ou referência no WhatsApp ou no Direct do @onucleo_3d que avaliamos e passamos o orçamento.</p></details>
+        </div>
+      </section>
     </section>
+
+    <!-- Personalização do item -->
+    <dialog id="personalizar-modal" class="modal-card">
+      <form id="personalizar-form" class="login-card" novalidate>
+        <h2 id="personalizar-titulo">Personalizar peça</h2>
+        <p class="muted small">Tudo opcional. Se alguma opção mudar o preço, confirmamos no WhatsApp antes de produzir.</p>
+        <label class="field"><span>Cor</span><input type="text" id="pers-cor" maxlength="60" placeholder="Ex: azul e branco" /></label>
+        <label class="field"><span>Tamanho</span><input type="text" id="pers-tamanho" maxlength="60" placeholder="Ex: 10 cm de altura" /></label>
+        <label class="field"><span>Nome ou texto na peça</span><input type="text" id="pers-texto" maxlength="80" placeholder="Ex: Maria Clara" /></label>
+        <label class="field"><span>Observações</span><textarea id="pers-obs" rows="2" maxlength="300" placeholder="Algum detalhe a mais?"></textarea></label>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary btn-block">Adicionar ao carrinho</button>
+          <button type="button" id="personalizar-sem" class="btn btn-secondary btn-block">Adicionar sem personalizar</button>
+          <button type="button" id="personalizar-cancelar" class="btn btn-ghost btn-block">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- VENDAS (ADM) -->
     <section id="tab-vendas" class="tab-panel admin-only" role="tabpanel" hidden>
@@ -381,6 +446,11 @@
           <div class="actions"><button type="submit" id="cfg-save" class="btn btn-primary">Salvar configurações</button></div>
         </form>
       </div>
+      <div class="card">
+        <h2>Avaliações de clientes</h2>
+        <p class="muted small">Avaliações enviadas pelo site só aparecem no catálogo depois de aprovadas aqui.</p>
+        <div id="avaliacoes-adm" class="avaliacoes-adm"><p class="muted small">Carregando…</p></div>
+      </div>
     </section>
   </main>
 
@@ -400,6 +470,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="app.js"></script>
-  <script type="module" src="extras.js"></script>
+  <script type="module" src="Extras.js"></script>
 </body>
 </html>

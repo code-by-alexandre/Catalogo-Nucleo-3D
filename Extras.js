@@ -4,7 +4,12 @@ import {
   getFirestore,
   doc,
   setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
   collection,
+  query,
+  where,
   getCountFromServer,
   onSnapshot,
   increment,
@@ -162,3 +167,98 @@ document.addEventListener(
   },
   true
 );
+
+// Depoimentos de clientes, com moderação na Área ADM
+const AVALIACOES_COL = "avaliacoes_3d";
+const escTxt = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const estrelas = (n) => "★".repeat(Math.max(1, Math.min(5, Math.round(Number(n) || 5))));
+
+const listaDepoimentos = document.getElementById("depoimentos-lista");
+if (listaDepoimentos) {
+  onSnapshot(
+    query(collection(db, AVALIACOES_COL), where("aprovada", "==", true)),
+    (snap) => {
+      const itens = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0))
+        .slice(0, 9);
+      listaDepoimentos.innerHTML = itens.length
+        ? itens.map((a) => `
+          <article class="depoimento-card">
+            <div class="depoimento-estrelas" aria-label="${escTxt(a.nota)} de 5 estrelas">${estrelas(a.nota)}</div>
+            <p>“${escTxt(a.texto)}”</p>
+            <p class="depoimento-autor"><strong>${escTxt(a.nome)}</strong>${a.local ? ` · ${escTxt(a.local)}` : ""}${a.produto ? `<br><span class="muted">${escTxt(a.produto)}</span>` : ""}</p>
+          </article>`).join("")
+        : `<p class="muted center empty">Em breve, os depoimentos de quem já encomendou aparecem aqui. Já comprou? Deixe a sua avaliação abaixo.</p>`;
+    },
+    () => {
+      listaDepoimentos.innerHTML = `<p class="muted center empty">Em breve, os depoimentos de quem já encomendou aparecem aqui.</p>`;
+    }
+  );
+}
+
+document.getElementById("avaliacao-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("avaliacao-msg");
+  const nome = document.getElementById("av-nome")?.value.trim() || "";
+  const texto = document.getElementById("av-texto")?.value.trim() || "";
+  if (document.getElementById("av-site")?.value) return;
+  if (nome.length < 2 || texto.length < 10) {
+    if (msg) msg.textContent = "Conta um pouquinho mais pra gente (nome e pelo menos uma frase).";
+    return;
+  }
+  try {
+    await addDoc(collection(db, AVALIACOES_COL), {
+      nome: nome.slice(0, 60),
+      local: (document.getElementById("av-local")?.value.trim() || "").slice(0, 60),
+      produto: (document.getElementById("av-produto")?.value.trim() || "").slice(0, 80),
+      nota: Math.max(1, Math.min(5, Number(document.getElementById("av-nota")?.value) || 5)),
+      texto: texto.slice(0, 500),
+      aprovada: false,
+      criadoEm: serverTimestamp(),
+    });
+    e.target.reset();
+    if (msg) msg.textContent = "Obrigado! Sua avaliação foi enviada e aparece no site depois de aprovada pela loja.";
+  } catch {
+    if (msg) msg.textContent = "Não consegui enviar agora. Tenta de novo em instantes ou manda pra gente no WhatsApp.";
+  }
+});
+
+// Moderação das avaliações (só carrega com login ADM)
+let pararAvaliacoesAdm = () => {};
+onAuthStateChanged(auth, (user) => {
+  pararAvaliacoesAdm();
+  pararAvaliacoesAdm = () => {};
+  const caixa = document.getElementById("avaliacoes-adm");
+  if (!caixa || !user) return;
+  pararAvaliacoesAdm = onSnapshot(
+    collection(db, AVALIACOES_COL),
+    (snap) => {
+      const itens = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0));
+      caixa.innerHTML = itens.length
+        ? itens.map((a) => `
+          <div class="avaliacao-adm-item">
+            <p><strong>${escTxt(a.nome)}</strong>${a.local ? ` · ${escTxt(a.local)}` : ""} · ${estrelas(a.nota)} · ${a.aprovada ? "✅ publicada" : "⏳ aguardando aprovação"}</p>
+            ${a.produto ? `<p class="muted small">${escTxt(a.produto)}</p>` : ""}
+            <p>“${escTxt(a.texto)}”</p>
+            <div class="actions">
+              ${a.aprovada ? "" : `<button type="button" class="btn btn-primary btn-sm" data-av-aprovar="${escTxt(a.id)}">Aprovar e publicar</button>`}
+              <button type="button" class="btn btn-danger btn-sm" data-av-excluir="${escTxt(a.id)}">Excluir</button>
+            </div>
+          </div>`).join("")
+        : `<p class="muted small">Nenhuma avaliação recebida ainda.</p>`;
+    },
+    () => { caixa.innerHTML = `<p class="muted small">Não consegui carregar as avaliações.</p>`; }
+  );
+});
+
+document.getElementById("avaliacoes-adm")?.addEventListener("click", async (e) => {
+  const aprovar = e.target.closest("[data-av-aprovar]")?.dataset.avAprovar;
+  const excluir = e.target.closest("[data-av-excluir]")?.dataset.avExcluir;
+  try {
+    if (aprovar) await updateDoc(doc(db, AVALIACOES_COL, aprovar), { aprovada: true });
+    if (excluir && window.confirm("Excluir esta avaliação?")) await deleteDoc(doc(db, AVALIACOES_COL, excluir));
+  } catch {}
+});

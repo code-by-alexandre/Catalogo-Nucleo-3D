@@ -61,6 +61,11 @@ const FALLBACK_SVG =
   );
 const PLACEHOLDER_IMG = "./store-logo.png";
 
+// WhatsApp oficial da loja (o mesmo da bio do Instagram). O número antigo
+// abaixo ficou salvo na configuração e mandava os pedidos para o lugar errado.
+const WHATSAPP_LOJA = "5583993182508";
+const WHATSAPP_ANTIGO = "5583991292508";
+
 function resolveImageUrl(u) {
   const raw = String(u || "").trim();
   if (!raw) return PLACEHOLDER_IMG;
@@ -83,6 +88,14 @@ function normalizeWhatsapp(raw) {
   if (!digits) return null;
   if (!text.startsWith("+") && (digits.length === 10 || digits.length === 11)) digits = `55${digits}`;
   return digits.length >= 11 && digits.length <= 15 ? digits : null;
+}
+
+// Número que recebe os pedidos do catálogo: usa o configurado, mas corrige
+// o número antigo e garante o oficial se a configuração estiver vazia.
+function whatsappLoja() {
+  const phone = normalizeWhatsapp(state.config.whatsapp);
+  if (!phone || phone === WHATSAPP_ANTIGO) return WHATSAPP_LOJA;
+  return phone;
 }
 
 function toast(msg, isError = false) {
@@ -133,7 +146,7 @@ const DEFAULT_CONFIG = {
   prazo: "3 a 7 dias úteis",
   instagram: "onucleo_3d",
   contato: "",
-  whatsapp: "",
+  whatsapp: WHATSAPP_LOJA,
   validadeDias: 7,
   precoRolo: 110,
   perdaPct: 5,
@@ -160,6 +173,7 @@ const state = {
   page: 1,
   lastSuggested: null,
   metricsDocSales: 0,
+  catalogoCarregado: false,
 };
 
 function totalGeralVendasCatalogo() {
@@ -173,6 +187,7 @@ function startPublicListeners() {
   const unsubCat = onSnapshot(
     collection(db, COL_CATALOGO),
     (snap) => {
+      state.catalogoCarregado = true;
       state.catalogo = snap.docs
         .map((d) => ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id }))
         .filter((p) => p.publico !== false)
@@ -183,6 +198,7 @@ function startPublicListeners() {
       updatePublicSalesCounter();
     },
     (err) => {
+      state.catalogoCarregado = true;
       console.error("Erro ao carregar catálogo público:", err);
       toast("Não foi possível carregar o catálogo público.", true);
       renderCatalogo();
@@ -297,12 +313,25 @@ $("logout-btn")?.addEventListener("click", async () => {
   }
 });
 
+// O botão da Área ADM só aparece para quem abrir o catálogo com ?adm=1
+// (fica salvo no aparelho). Cliente comum não vê a porta de entrada.
+function admVisivel() {
+  try {
+    if (new URLSearchParams(location.search).has("adm") || location.hash === "#adm") {
+      localStorage.setItem("nucleo3d_adm", "1");
+    }
+    return localStorage.getItem("nucleo3d_adm") === "1";
+  } catch {
+    return false;
+  }
+}
+
 onAuthStateChanged(auth, (user) => {
   state.user = user;
   const isAdmin = Boolean(user);
   document.body.classList.toggle("public-mode", !isAdmin);
   document.querySelectorAll(".admin-only").forEach((el) => (el.hidden = !isAdmin));
-  if ($("open-login-btn")) $("open-login-btn").hidden = isAdmin;
+  if ($("open-login-btn")) $("open-login-btn").hidden = isAdmin || !admVisivel();
   if ($("logout-btn")) $("logout-btn").hidden = !isAdmin;
   if ($("user-email")) {
     $("user-email").hidden = !isAdmin;
@@ -398,16 +427,59 @@ function saveCart() {
   localStorage.setItem("nucleo3d_cart", JSON.stringify(state.cart));
   renderCart();
 }
-function addToCart(product) {
-  const existing = state.cart.find((i) => i.id === product.id);
+function opcoesTexto(opcoes) {
+  if (!opcoes) return "";
+  return [
+    opcoes.cor ? `Cor: ${opcoes.cor}` : "",
+    opcoes.tamanho ? `Tamanho: ${opcoes.tamanho}` : "",
+    opcoes.texto ? `Nome/texto: ${opcoes.texto}` : "",
+    opcoes.obs ? `Obs.: ${opcoes.obs}` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+function addToCart(product, opcoes = null) {
+  const limpas = opcoes && Object.values(opcoes).some(Boolean) ? opcoes : null;
+  const chave = `${product.id}|${opcoesTexto(limpas)}`;
+  const existing = state.cart.find((i) => (i.chave || i.id) === chave);
   if (existing) existing.qtd += 1;
-  else state.cart.push({ id: product.id, nome: product.nome, preco: num(product.precoSugerido), qtd: 1 });
+  else state.cart.push({ chave, id: product.id, nome: product.nome, preco: num(product.precoSugerido), qtd: 1, opcoes: limpas });
   saveCart();
   toast(`"${product.nome}" adicionado ao carrinho.`);
 }
+
+// Personalização opcional ao adicionar ao carrinho
+let produtoPersonalizando = null;
+function abrirPersonalizacao(product) {
+  produtoPersonalizando = product;
+  const modal = $("personalizar-modal");
+  if (!modal?.showModal) return addToCart(product);
+  $("personalizar-titulo").textContent = `Personalizar: ${product.nome}`;
+  ["pers-cor", "pers-tamanho", "pers-texto", "pers-obs"].forEach((id) => { if ($(id)) $(id).value = ""; });
+  modal.showModal();
+}
+$("personalizar-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!produtoPersonalizando) return;
+  addToCart(produtoPersonalizando, {
+    cor: $("pers-cor")?.value.trim() || "",
+    tamanho: $("pers-tamanho")?.value.trim() || "",
+    texto: $("pers-texto")?.value.trim() || "",
+    obs: $("pers-obs")?.value.trim() || "",
+  });
+  produtoPersonalizando = null;
+  $("personalizar-modal")?.close();
+});
+$("personalizar-sem")?.addEventListener("click", () => {
+  if (produtoPersonalizando) addToCart(produtoPersonalizando);
+  produtoPersonalizando = null;
+  $("personalizar-modal")?.close();
+});
+$("personalizar-cancelar")?.addEventListener("click", () => {
+  produtoPersonalizando = null;
+  $("personalizar-modal")?.close();
+});
 function whatsappItemLink(p) {
-  const phone = normalizeWhatsapp(state.config.whatsapp);
-  if (!phone) return "#";
+  const phone = whatsappLoja();
   const msg = [
     `Olá! Quero pedir na *${state.config.nome || "Núcleo 3D"}*:`,
     `• Item: ${p.nome}`,
@@ -428,11 +500,11 @@ function renderCart() {
           .map(
             (i) => `
             <div class="cart-item">
-              <div><strong>${esc(i.nome)}</strong><div class="muted small">${fmtMoney(i.preco)} un.</div></div>
+              <div><strong>${esc(i.nome)}</strong><div class="muted small">${fmtMoney(i.preco)} un.</div>${opcoesTexto(i.opcoes) ? `<div class="muted small cart-item-opts">${esc(opcoesTexto(i.opcoes))}</div>` : ""}</div>
               <div class="cart-qtd">
-                <button class="btn btn-ghost btn-sm" data-cart-dec="${esc(i.id)}">-</button>
+                <button class="btn btn-ghost btn-sm" data-cart-dec="${esc(i.chave || i.id)}">-</button>
                 <span>${i.qtd}</span>
-                <button class="btn btn-ghost btn-sm" data-cart-inc="${esc(i.id)}">+</button>
+                <button class="btn btn-ghost btn-sm" data-cart-inc="${esc(i.chave || i.id)}">+</button>
               </div>
             </div>`
           )
@@ -440,18 +512,27 @@ function renderCart() {
       : `<p class="muted center">Seu carrinho está vazio.</p>`;
   }
 
-  const phone = normalizeWhatsapp(state.config.whatsapp);
+  const phone = whatsappLoja();
   const linhas = [
     `Olá! Quero finalizar este pedido na *${state.config.nome || "Núcleo 3D"}*:`,
-    ...state.cart.map((i) => `• ${i.qtd}x ${i.nome} — ${fmtMoney(i.qtd * i.preco)}`),
+    ...state.cart.map((i) => `• ${i.qtd}x ${i.nome} — ${fmtMoney(i.qtd * i.preco)}${opcoesTexto(i.opcoes) ? `\n  ${opcoesTexto(i.opcoes)}` : ""}`),
     `Total estimado: ${fmtMoney(totalValor)}`,
     `Prazo estimado: ${state.config.prazo || "3 a 7 dias úteis"}`,
   ];
-  if ($("cart-send")) $("cart-send").href = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(linhas.join("\n"))}` : "#";
+  if ($("cart-send")) {
+    const vazio = state.cart.length === 0;
+    $("cart-send").href = vazio ? "#" : `https://wa.me/${phone}?text=${encodeURIComponent(linhas.join("\n"))}`;
+    $("cart-send").classList.toggle("btn-disabled", vazio);
+    $("cart-send").setAttribute("aria-disabled", String(vazio));
+  }
 }
+$("cart-send")?.addEventListener("click", (e) => {
+  if (state.cart.length === 0) e.preventDefault();
+});
 $("cart-toggle-btn")?.addEventListener("click", () => ($("cart-drawer").hidden = !$("cart-drawer").hidden));
 $("cart-close")?.addEventListener("click", () => ($("cart-drawer").hidden = true));
 $("cart-clear")?.addEventListener("click", () => {
+  if (state.cart.length && !window.confirm("Limpar o carrinho?")) return;
   state.cart = [];
   saveCart();
 });
@@ -459,14 +540,14 @@ $("cart-items")?.addEventListener("click", (e) => {
   const dec = e.target.dataset.cartDec;
   const inc = e.target.dataset.cartInc;
   if (dec) {
-    const item = state.cart.find((i) => i.id === dec);
+    const item = state.cart.find((i) => (i.chave || i.id) === dec);
     if (!item) return;
     item.qtd -= 1;
-    if (item.qtd <= 0) state.cart = state.cart.filter((i) => i.id !== dec);
+    if (item.qtd <= 0) state.cart = state.cart.filter((i) => (i.chave || i.id) !== dec);
     saveCart();
   }
   if (inc) {
-    const item = state.cart.find((i) => i.id === inc);
+    const item = state.cart.find((i) => (i.chave || i.id) === inc);
     if (item) {
       item.qtd += 1;
       saveCart();
@@ -554,16 +635,23 @@ $("cat-tabs")?.addEventListener("click", (e) => {
   renderCatalogo();
 });
 
+const semAcento = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 function renderCatalogo() {
   const grid = $("catalog-grid");
   if (!grid) return;
-  const busca = ($("cat-busca")?.value || "").trim().toLowerCase();
+  if (!state.catalogoCarregado) {
+    grid.innerHTML = `<p class="muted center empty">Carregando produtos…</p>`;
+    if ($("catalog-empty")) $("catalog-empty").hidden = true;
+    return;
+  }
+  const busca = semAcento(($("cat-busca")?.value || "").trim());
   const ordem = $("cat-ordem")?.value || "recentes";
 
   let lista = state.catalogo.filter((p) => {
     const cat = String(p.categoria || p.material || "Geral").trim();
     if (state.activeCategory !== "TODAS" && cat !== state.activeCategory) return false;
-    if (busca && !`${p.nome} ${cat} ${p.material} ${p.descricao}`.toLowerCase().includes(busca)) return false;
+    if (busca && !semAcento(`${p.nome} ${cat} ${p.material} ${p.descricao}`).includes(busca)) return false;
     return true;
   });
 
@@ -607,7 +695,7 @@ function renderCatalogo() {
           <div class="product-body">
             <div class="product-meta-line">
               <span>Material: ${esc(p.material || "3D")}</span>
-              <strong>${vendidos} ${vendidos === 1 ? "venda" : "vendas"}</strong>
+              <strong>${vendidos > 0 ? `${vendidos} ${vendidos === 1 ? "venda" : "vendas"}` : "Sob encomenda"}</strong>
             </div>
             <h3 class="product-title">${esc(p.nome)}</h3>
             <p class="product-desc">${esc(p.descricao || "")}</p>
@@ -678,7 +766,7 @@ $("catalog-grid")?.addEventListener("click", async (e) => {
   const addId = e.target.closest("[data-add-cart]")?.dataset.addCart;
   if (addId) {
     const prod = state.catalogo.find((p) => p.id === addId);
-    if (prod) addToCart(prod);
+    if (prod) abrirPersonalizacao(prod);
     return;
   }
   const sellId = e.target.closest("[data-sell]")?.dataset.sell;
@@ -1238,7 +1326,7 @@ $("stock-grid")?.addEventListener("click", async (e) => {
 
 // PWA
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("SW.js").catch(() => {}));
 }
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {

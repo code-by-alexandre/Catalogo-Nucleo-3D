@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v6";
 const CACHE_APP = `nucleo3d-app-${CACHE_VERSION}`;
 const CACHE_CDN = `nucleo3d-cdn-${CACHE_VERSION}`;
 
@@ -7,7 +7,7 @@ const APP_SHELL = [
   "./index.html",
   "./style.css",
   "./app.js",
-  "./extras.js",
+  "./Extras.js",
   "./manifest.webmanifest",
 ];
 
