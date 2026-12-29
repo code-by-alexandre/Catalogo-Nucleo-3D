@@ -13,6 +13,8 @@ import {
   query,
   where,
   onSnapshot,
+  getDocs,
+  getDoc,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -866,22 +868,22 @@ function renderCatalogo() {
             <h3 class="product-title">${esc(p.nome)}</h3>
             <p class="product-desc">${esc(p.descricao || "")}</p>
             <div class="product-price">${fmtMoney(preco)}</div>
-            <div class="metrics admin-only" ${state.user ? "" : "hidden"}>
+            ${state.user ? `<div class="metrics admin-only">
               <div><span>Peso</span><strong>${fmtNum(peso)} g</strong></div>
               <div><span>Tempo</span><strong>${fmtNum(horas)} h</strong></div>
               <div><span>Custo base</span><strong>${fmtMoney(calc.custoTotal)}</strong></div>
               <div><span>Lucro est.</span><strong>${fmtMoney(calc.lucro)}</strong></div>
-            </div>
+            </div>` : ""}
             <div class="product-actions">
               <button type="button" class="btn btn-primary btn-sm" data-add-cart="${esc(p.id)}">+ Carrinho</button>
               <a class="btn btn-whatsapp btn-sm" href="${esc(whatsappItemLink(p))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
               <button type="button" class="btn btn-ghost btn-sm" data-share-prod="${esc(p.id)}" aria-label="Compartilhar ${esc(p.nome)}">🔗 Compartilhar</button>
             </div>
-            <div class="product-actions admin-actions admin-only" ${state.user ? "" : "hidden"}>
+            ${state.user ? `<div class="product-actions admin-actions admin-only">
               <button type="button" class="btn btn-secondary btn-sm" data-sell="${esc(p.id)}">Vender</button>
               <button type="button" class="btn btn-ghost btn-sm" data-edit-prod="${esc(p.id)}">Editar</button>
               <button type="button" class="btn btn-danger btn-sm" data-del-prod="${esc(p.id)}">Excluir</button>
-            </div>
+            </div>` : ""}
           </div>
         </article>`;
     })
@@ -990,6 +992,8 @@ $("catalog-form")?.addEventListener("submit", async (e) => {
     descricao: $("cat-descricao").value.trim(),
   };
   if (!payload.nome || !categoria || !material) return showError("catalog-error", "Preencha nome, categoria e material.");
+  if (!(payload.precoSugerido > 0)) return showError("catalog-error", "Informe um preço maior que zero. Produto com preço zerado aparece de graça no catálogo.");
+  if (payload.peso < 0 || payload.horas < 0) return showError("catalog-error", "Peso e tempo de impressão não podem ser negativos.");
 
   try {
     if (state.editingProductId) {
@@ -1165,6 +1169,16 @@ $("sale-form")?.addEventListener("submit", async (e) => {
   if (!user) return;
   const f = readSaleForm();
   if (!f.nome) return showError("sale-error", "Informe o nome do produto.");
+  if (f.status !== "orcamento" && !(f.precoVenda > 0)) return showError("sale-error", "Informe o preço de venda (maior que zero). Se ainda é só orçamento, troque o status para Orçamento.");
+  if (f.peso < 0 || f.horas < 0) return showError("sale-error", "Peso e tempo de impressão não podem ser negativos.");
+  if (f.roloId && f.status !== "orcamento") {
+    const rolo = state.estoque.find((r) => r.id === f.roloId);
+    const editingAtual = state.editingSaleId ? state.vendas.find((v) => v.id === state.editingSaleId) : null;
+    const jaBaixado = editingAtual && editingAtual.roloId === f.roloId ? stockDeduction(editingAtual) : 0;
+    const disponivel = rolo ? num(rolo.restante) + jaBaixado : 0;
+    const consumo = stockDeduction({ ...f, gramasConsumidos: calcular(f).gramasTotal });
+    if (rolo && consumo > disponivel && !window.confirm(`Atenção: esta venda consome ${fmtNum(consumo)} g, mas o rolo "${rolo.nome}" tem só ${fmtNum(disponivel)} g restantes. O estoque vai ficar negativo. Registrar mesmo assim?`)) return;
+  }
   const r = calcular(f);
   const editing = state.editingSaleId ? state.vendas.find((v) => v.id === state.editingSaleId) : null;
 
@@ -1448,6 +1462,11 @@ $("stock-form")?.addEventListener("submit", async (e) => {
     preco: readNum("stk-preco"),
     restante: restanteRaw === "" ? pesoInicial : readNum("stk-restante"),
   };
+  if (!payload.nome || !payload.material) return showError("stock-error", "Preencha nome e material do rolo.");
+  if (!(payload.pesoInicial > 0)) return showError("stock-error", "Informe o peso inicial do rolo (maior que zero).");
+  if (payload.preco < 0) return showError("stock-error", "O preço do rolo não pode ser negativo.");
+  if (payload.restante < 0) return showError("stock-error", "O restante não pode ser negativo. Se o rolo acabou, coloque 0.");
+  if (payload.restante > payload.pesoInicial && !window.confirm("O restante está maior que o peso inicial do rolo. Salvar assim mesmo?")) return;
   try {
     if (state.editingStockId) {
       await updateDoc(doc(db, COL_ESTOQUE, state.editingStockId), payload);
@@ -1491,6 +1510,49 @@ $("stock-grid")?.addEventListener("click", async (e) => {
     } catch (err) {
       toast(`Erro ao remover rolo: ${err.message}`, true);
     }
+  }
+});
+
+
+// Backup completo (só ADM logado): baixa JSON com os dados da loja
+$("export-tudo-btn")?.addEventListener("click", async () => {
+  const user = auth.currentUser;
+  if (!user) return toast("Entre na Área ADM para exportar o backup.", true);
+  const btn = $("export-tudo-btn");
+  btn.disabled = true;
+  const falhas = [];
+  const serializar = (v) => {
+    if (v && typeof v.toDate === "function") return v.toDate().toISOString();
+    if (Array.isArray(v)) return v.map(serializar);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, serializar(x)]));
+    return v;
+  };
+  const buscar = async (nome, promessa) => {
+    try { return await promessa; } catch (err) { falhas.push(nome); return null; }
+  };
+  const docsDe = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...serializar(d.data()) }));
+  try {
+    const backup = {
+      loja: "Núcleo 3D",
+      exportadoEm: new Date().toISOString(),
+      produtos: await buscar("produtos", docsDe(collection(db, COL_CATALOGO))),
+      vendas: await buscar("vendas", docsDe(query(collection(db, COL_VENDAS), where("uid", "==", user.uid)))),
+      estoque: await buscar("estoque", docsDe(query(collection(db, COL_ESTOQUE), where("uid", "==", user.uid)))),
+      configuracoes: await buscar("configurações", getDoc(doc(db, COL_CONFIG, user.uid)).then((d) => (d.exists() ? serializar(d.data()) : null))),
+      avaliacoes: await buscar("avaliações", docsDe(collection(db, "avaliacoes_3d"))),
+      statusEncomendas: await buscar("status de encomendas", docsDe(collection(db, "encomendas_status"))),
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `nucleo3d-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast(falhas.length ? `Backup baixado, mas sem: ${falhas.join(", ")} (permissão/regras do Firebase).` : "Backup completo baixado!", falhas.length > 0);
+  } catch (err) {
+    toast(`Erro ao gerar backup: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
   }
 });
 

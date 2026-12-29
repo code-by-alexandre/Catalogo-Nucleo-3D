@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v9";
+const CACHE_VERSION = "v10";
 const CACHE_APP = `nucleo3d-app-${CACHE_VERSION}`;
 const CACHE_CDN = `nucleo3d-cdn-${CACHE_VERSION}`;
 
