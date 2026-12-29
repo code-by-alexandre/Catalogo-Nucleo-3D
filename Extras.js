@@ -233,7 +233,13 @@ document.getElementById("avaliacao-form")?.addEventListener("submit", async (e) 
     e.target.reset();
     if (msg) msg.textContent = "Obrigado! Sua avaliação foi enviada e aparece no site depois de aprovada pela loja.";
   } catch {
-    if (msg) msg.textContent = "Não consegui enviar agora. Tenta de novo em instantes ou manda pra gente no WhatsApp.";
+    if (msg) {
+      const local = document.getElementById("av-local")?.value.trim() || "";
+      const produto = document.getElementById("av-produto")?.value.trim() || "";
+      const nota = document.getElementById("av-nota")?.value || "5";
+      const textoWpp = `Oi! Quero deixar minha avaliação na Núcleo 3D:%0A%0A"${encodeURIComponent(texto)}"%0A${encodeURIComponent(nome)}${local ? encodeURIComponent(" · " + local) : ""}${produto ? encodeURIComponent(" · " + produto) : ""} · ${nota} estrela(s)`;
+      msg.innerHTML = `Não consegui enviar pelo site agora. <a href="https://wa.me/5583993182508?text=${textoWpp}" target="_blank" rel="noopener noreferrer"><strong>Toque aqui para enviar sua avaliação pelo WhatsApp</strong></a> — já vai tudo preenchido, é só apertar enviar.`;
+    }
   }
 });
 
