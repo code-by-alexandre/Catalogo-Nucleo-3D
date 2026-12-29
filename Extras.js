@@ -11,6 +11,7 @@ import {
   query,
   where,
   getCountFromServer,
+  getDoc,
   onSnapshot,
   increment,
   serverTimestamp,
@@ -280,4 +281,157 @@ document.getElementById("avaliacoes-adm")?.addEventListener("click", async (e) =
     if (aprovar) await updateDoc(doc(db, AVALIACOES_COL, aprovar), { aprovada: true });
     if (excluir && window.confirm("Excluir esta avaliação?")) await deleteDoc(doc(db, AVALIACOES_COL, excluir));
   } catch {}
+});
+
+// ---------- Botão de avaliação bem visível + ?avaliar=1 ----------
+function abrirAvaliacao() {
+  const caixa = document.getElementById("avaliar-box");
+  if (caixa) caixa.open = true;
+  document.getElementById("depoimentos")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  window.setTimeout(() => document.getElementById("av-nome")?.focus({ preventScroll: true }), 650);
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-abrir-avaliacao]")) abrirAvaliacao();
+});
+if (new URLSearchParams(window.location.search).get("avaliar") === "1") {
+  window.addEventListener("load", () => window.setTimeout(abrirAvaliacao, 400));
+}
+
+// Vídeo do hero: se falhar, mostra a foto
+const heroVideo = document.querySelector(".hero-video");
+heroVideo?.addEventListener("error", () => {
+  heroVideo.hidden = true;
+  const foto = document.querySelector(".hero-video-fallback");
+  if (foto) foto.hidden = false;
+}, true);
+
+// ---------- Kits por ocasião ----------
+document.addEventListener("click", (e) => {
+  const kit = e.target.closest("[data-kit-busca]");
+  if (!kit) return;
+  const busca = document.getElementById("cat-busca");
+  const termos = (kit.dataset.kitBusca || "").split(" ").filter(Boolean);
+  // Tenta o primeiro termo que encontrar produtos; a busca do catálogo é por texto
+  if (busca) {
+    busca.value = termos[0] || "";
+    busca.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
+  window.setTimeout(() => {
+    const vazio = document.getElementById("catalog-empty");
+    const msg = document.getElementById("kit-msg");
+    if (vazio && !vazio.hidden && msg) {
+      const nome = kit.dataset.kitNome || "essa ocasião";
+      msg.innerHTML = `Não achei peça pronta pra ${escTxt(nome)} no catálogo agora. <a href="https://wa.me/5583993182508?text=${encodeURIComponent(`Olá! Quero uma peça de impressão 3D para ${nome}. Pode me ajudar com ideias e orçamento?`)}" target="_blank" rel="noopener noreferrer"><strong>Chama no WhatsApp</strong></a> que a gente faz sob medida.`;
+      if (busca) { busca.value = ""; busca.dispatchEvent(new Event("input", { bubbles: true })); }
+    } else if (msg) {
+      msg.textContent = "";
+    }
+  }, 350);
+});
+
+// ---------- Calculadora rápida de orçamento (estimativa) ----------
+const CALC_BASE = {
+  miniatura: [9.9, 14.9],
+  chaveiro: [9.9, 19.9],
+  decoracao: [19.9, 59.9],
+  topo: [14.9, 34.9],
+  personalizado: [34.9, 59.9],
+};
+const CALC_TAMANHO = { pequeno: 0.8, medio: 1, grande: 1.5 };
+const CALC_NOMES = { miniatura: "Miniatura", chaveiro: "Chaveiro/brinde", decoracao: "Decoração", topo: "Topo de bolo", personalizado: "Personalizado/Funko" };
+const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function atualizarCalculadora() {
+  const tipo = document.getElementById("calc-tipo")?.value || "miniatura";
+  const tamanho = document.getElementById("calc-tamanho")?.value || "medio";
+  const qtd = Math.max(1, Math.min(500, Math.round(Number(document.getElementById("calc-qtd")?.value) || 1)));
+  const pers = document.getElementById("calc-pers")?.value === "sim";
+  const [baseMin, baseMax] = CALC_BASE[tipo] || CALC_BASE.miniatura;
+  const fator = (CALC_TAMANHO[tamanho] || 1) * (pers ? 1.2 : 1);
+  const min = baseMin * fator * qtd;
+  const max = baseMax * fator * qtd;
+  const resultado = document.getElementById("calc-resultado");
+  if (resultado) {
+    resultado.innerHTML = `Estimativa: <strong>${brl(min)} a ${brl(max)}</strong> <span class="muted">(${qtd}x ${escTxt(CALC_NOMES[tipo])}, tamanho ${escTxt(tamanho)}${pers ? ", com personalização" : ""}). Valor final confirmado no WhatsApp.</span>`;
+  }
+  const link = document.getElementById("calc-whatsapp");
+  if (link) {
+    const texto = `Olá! Fiz uma estimativa no site da Núcleo 3D:\n• Tipo: ${CALC_NOMES[tipo]}\n• Tamanho: ${tamanho}\n• Quantidade: ${qtd}\n• Personalização: ${pers ? "sim" : "não"}\n• Estimativa do site: ${brl(min)} a ${brl(max)}\nPode confirmar o orçamento?`;
+    link.href = `https://wa.me/5583993182508?text=${encodeURIComponent(texto)}`;
+  }
+}
+document.getElementById("calc-form")?.addEventListener("input", atualizarCalculadora);
+document.getElementById("calc-form")?.addEventListener("submit", (e) => e.preventDefault());
+atualizarCalculadora();
+
+// ---------- Status da encomenda ----------
+const STATUS_COL = "encomendas_status";
+const STATUS_ROTULOS = { fila: "🕐 Na fila de produção", imprimindo: "🖨️ Imprimindo agora", pronto: "✅ Pronto pra retirada/entrega", entregue: "🎉 Entregue" };
+document.getElementById("status-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const codigo = (document.getElementById("status-codigo")?.value || "").trim().toUpperCase();
+  const saida = document.getElementById("status-resultado");
+  if (!saida) return;
+  if (!codigo) { saida.textContent = "Digite o código que a loja te passou."; return; }
+  saida.textContent = "Consultando…";
+  try {
+    const snap = await getDoc(doc(db, STATUS_COL, codigo));
+    if (!snap.exists()) {
+      saida.innerHTML = `Não encontrei esse código. Confere se digitou igualzinho ou <a href="https://wa.me/5583993182508?text=${encodeURIComponent(`Olá! Quero saber o status da minha encomenda (código ${codigo}).`)}" target="_blank" rel="noopener noreferrer"><strong>pergunta no WhatsApp</strong></a>.`;
+      return;
+    }
+    const dados = snap.data();
+    saida.innerHTML = `<strong>${escTxt(STATUS_ROTULOS[dados.status] || dados.status || "Em andamento")}</strong>${dados.peca ? `<br><span class="muted">${escTxt(dados.peca)} · código ${escTxt(codigo)}</span>` : ""}`;
+  } catch {
+    saida.innerHTML = `A consulta pelo site ainda não está liberada. <a href="https://wa.me/5583993182508?text=${encodeURIComponent(`Olá! Quero saber o status da minha encomenda (código ${codigo}).`)}" target="_blank" rel="noopener noreferrer"><strong>Pergunta no WhatsApp</strong></a> que a gente responde rapidinho.`;
+  }
+});
+
+// ADM: cadastrar/listar status + relatório de cliques
+let pararStatusAdm = () => {};
+let pararRelatorio = () => {};
+onAuthStateChanged(auth, (user) => {
+  pararStatusAdm(); pararRelatorio();
+  pararStatusAdm = () => {}; pararRelatorio = () => {};
+  if (!user) return;
+  pararRelatorio = onSnapshot(CLIQUES_DOC, (snap) => {
+    const d = snap.data() || {};
+    for (const campo of ["pedidos", "consultas", "produtos", "compartilhamentos"]) {
+      const el = document.getElementById(`rel-${campo}`);
+      if (el) el.textContent = fmt(d[campo]);
+    }
+  }, () => {});
+  const lista = document.getElementById("status-adm-lista");
+  if (lista) {
+    pararStatusAdm = onSnapshot(collection(db, STATUS_COL), (snap) => {
+      const itens = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.atualizadoEm?.toMillis?.() || 0) - (a.atualizadoEm?.toMillis?.() || 0));
+      lista.innerHTML = itens.length
+        ? itens.map((i) => `<div class="avaliacao-adm-item"><p><strong>${escTxt(i.id)}</strong> · ${escTxt(STATUS_ROTULOS[i.status] || i.status || "")}</p>${i.peca ? `<p class="muted small">${escTxt(i.peca)}</p>` : ""}<div class="actions"><button type="button" class="btn btn-danger btn-sm" data-status-excluir="${escTxt(i.id)}">Excluir</button></div></div>`).join("")
+        : `<p class="muted small">Nenhum código cadastrado ainda.</p>`;
+    }, () => { lista.innerHTML = `<p class="muted small">Não consegui carregar os códigos. Confira se a regra do Firebase foi liberada.</p>`; });
+  }
+});
+document.getElementById("status-adm-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("status-adm-msg");
+  const codigo = (document.getElementById("adm-status-codigo")?.value || "").trim().toUpperCase();
+  if (!codigo) { if (msg) msg.textContent = "Digite um código."; return; }
+  try {
+    await setDoc(doc(db, STATUS_COL, codigo), {
+      peca: (document.getElementById("adm-status-peca")?.value || "").trim().slice(0, 80),
+      status: document.getElementById("adm-status-valor")?.value || "fila",
+      atualizadoEm: serverTimestamp(),
+    }, { merge: true });
+    if (msg) msg.textContent = `Status do código ${codigo} salvo. Passe esse código pro cliente acompanhar no site.`;
+    e.target.reset();
+  } catch {
+    if (msg) msg.textContent = "Não consegui salvar. Confira se a regra do Firebase (encomendas_status) foi liberada.";
+  }
+});
+document.getElementById("status-adm-lista")?.addEventListener("click", async (e) => {
+  const id = e.target.closest("[data-status-excluir]")?.dataset.statusExcluir;
+  if (id && window.confirm(`Excluir o código ${id}?`)) {
+    try { await deleteDoc(doc(db, STATUS_COL, id)); } catch {}
+  }
 });

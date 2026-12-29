@@ -155,6 +155,10 @@ const DEFAULT_CONFIG = {
   maoObra: 0,
   taxaPct: 0,
   margemAlvo: 40,
+  desconto2Pct: 0,
+  desconto3Pct: 0,
+  avisoTexto: "",
+  avisoData: "",
 };
 
 const state = {
@@ -254,10 +258,41 @@ async function trackVisitOncePerSession() {
   } catch {}
 }
 
+function somarDiasUteis(base, dias) {
+  const d = new Date(base);
+  let restam = dias;
+  while (restam > 0) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0 && d.getDay() !== 6) restam -= 1;
+  }
+  return d;
+}
+function fmtDiaMes(d) {
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 function applyStoreInfo() {
   const prazo = state.config.prazo || "3 a 7 dias úteis";
   if ($("store-prazo-text")) $("store-prazo-text").textContent = prazo;
   if ($("cart-prazo")) $("cart-prazo").textContent = prazo;
+  // Agenda de produção: datas reais a partir do prazo configurado (ex.: "3 a 7 dias úteis")
+  const agenda = $("agenda-producao");
+  if (agenda) {
+    const nums = String(prazo).match(/\d+/g)?.map(Number) || [3, 7];
+    const min = Math.max(1, nums[0] || 3);
+    const max = Math.max(min, nums[1] || min);
+    const hoje = new Date();
+    agenda.textContent = `🟢 Agenda aberta · encomendas de hoje ficam prontas entre ${fmtDiaMes(somarDiasUteis(hoje, min))} e ${fmtDiaMes(somarDiasUteis(hoje, max))}`;
+  }
+  // Aviso sazonal configurável na Área ADM (padrão: desligado)
+  const aviso = $("aviso-sazonal");
+  if (aviso) {
+    const texto = String(state.config.avisoTexto || "").trim();
+    const ate = String(state.config.avisoData || "").trim();
+    const vigente = texto && (!ate || ate >= new Date().toISOString().slice(0, 10));
+    aviso.hidden = !vigente;
+    aviso.textContent = vigente ? texto : "";
+  }
+  renderCart();
 }
 
 // Login ADM
@@ -488,11 +523,25 @@ function whatsappItemLink(p) {
   ].join("\n");
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
 }
+function descontoCarrinho(totalQtd, subtotal) {
+  const pct = totalQtd >= 3 ? num(state.config.desconto3Pct) : totalQtd === 2 ? num(state.config.desconto2Pct) : 0;
+  const limitado = Math.max(0, Math.min(90, pct));
+  return { pct: limitado, valor: (subtotal * limitado) / 100 };
+}
 function renderCart() {
   const totalQtd = state.cart.reduce((s, i) => s + i.qtd, 0);
-  const totalValor = state.cart.reduce((s, i) => s + i.qtd * i.preco, 0);
+  const subtotal = state.cart.reduce((s, i) => s + i.qtd * i.preco, 0);
+  const desconto = descontoCarrinho(totalQtd, subtotal);
+  const totalValor = subtotal - desconto.valor;
   if ($("cart-count")) $("cart-count").textContent = String(totalQtd);
   if ($("cart-total")) $("cart-total").textContent = fmtMoney(totalValor);
+  const linhaDesconto = $("cart-desconto");
+  if (linhaDesconto) {
+    linhaDesconto.hidden = desconto.valor <= 0;
+    linhaDesconto.textContent = desconto.valor > 0
+      ? `Desconto de ${desconto.pct}% aplicado: −${fmtMoney(desconto.valor)} (de ${fmtMoney(subtotal)})`
+      : "";
+  }
 
   if ($("cart-items")) {
     $("cart-items").innerHTML = state.cart.length
@@ -516,6 +565,7 @@ function renderCart() {
   const linhas = [
     `Olá! Quero finalizar este pedido na *${state.config.nome || "Núcleo 3D"}*:`,
     ...state.cart.map((i) => `• ${i.qtd}x ${i.nome} — ${fmtMoney(i.qtd * i.preco)}${opcoesTexto(i.opcoes) ? `\n  ${opcoesTexto(i.opcoes)}` : ""}`),
+    ...(desconto.valor > 0 ? [`Subtotal: ${fmtMoney(subtotal)}`, `Desconto (${desconto.pct}%): −${fmtMoney(desconto.valor)}`] : []),
     `Total estimado: ${fmtMoney(totalValor)}`,
     `Prazo estimado: ${state.config.prazo || "3 a 7 dias úteis"}`,
   ];
@@ -571,6 +621,10 @@ function fillConfigForm() {
   $("cfg-maoobra").value = String(c.maoObra ?? 0);
   $("cfg-taxa").value = String(c.taxaPct ?? 0);
   $("cfg-margem").value = String(c.margemAlvo ?? 40);
+  if ($("cfg-desconto2")) $("cfg-desconto2").value = String(c.desconto2Pct ?? 0);
+  if ($("cfg-desconto3")) $("cfg-desconto3").value = String(c.desconto3Pct ?? 0);
+  if ($("cfg-aviso-texto")) $("cfg-aviso-texto").value = c.avisoTexto || "";
+  if ($("cfg-aviso-data")) $("cfg-aviso-data").value = c.avisoData || "";
 }
 
 $("config-form")?.addEventListener("submit", async (e) => {
@@ -597,12 +651,16 @@ $("config-form")?.addEventListener("submit", async (e) => {
     maoObra: readNum("cfg-maoobra"),
     taxaPct: readNum("cfg-taxa"),
     margemAlvo: readNum("cfg-margem"),
+    desconto2Pct: Math.max(0, Math.min(90, readNum("cfg-desconto2"))),
+    desconto3Pct: Math.max(0, Math.min(90, readNum("cfg-desconto3"))),
+    avisoTexto: $("cfg-aviso-texto")?.value.trim().slice(0, 140) || "",
+    avisoData: $("cfg-aviso-data")?.value || "",
     updatedAt: serverTimestamp(),
   };
 
   try {
     await setDoc(doc(db, COL_CONFIG, user.uid), cfg, { merge: true });
-    await setDoc(DOC_VITRINE_PUBLICA, { nome: cfg.nome, prazo: cfg.prazo, instagram: cfg.instagram, contato: cfg.contato, whatsapp: cfg.whatsapp }, { merge: true });
+    await setDoc(DOC_VITRINE_PUBLICA, { nome: cfg.nome, prazo: cfg.prazo, instagram: cfg.instagram, contato: cfg.contato, whatsapp: cfg.whatsapp, desconto2Pct: cfg.desconto2Pct, desconto3Pct: cfg.desconto3Pct, avisoTexto: cfg.avisoTexto, avisoData: cfg.avisoData }, { merge: true });
     toast("Configurações salvas e vitrine atualizada!");
   } catch (err) {
     showError("config-error", err.message || "Falha ao salvar configurações.");

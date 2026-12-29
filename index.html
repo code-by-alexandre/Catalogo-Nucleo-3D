@@ -70,6 +70,8 @@
     </div>
   </header>
 
+  <div id="aviso-sazonal" class="aviso-sazonal" hidden></div>
+
   <section class="store-hero">
     <div class="container hero-grid">
       <div class="hero-copy">
@@ -78,13 +80,16 @@
         <p class="muted">
           Prazo estimado de finalização: <strong id="store-prazo-text">3 a 7 dias úteis</strong> (varia conforme volume, fila de impressão e personalização).
         </p>
+        <p id="agenda-producao" class="agenda-producao" aria-live="polite"></p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#catalogo">Ver peças</a>
           <a class="btn btn-whatsapp" href="https://wa.me/5583993182508?text=Ol%C3%A1!%20Tenho%20uma%20ideia%20de%20pe%C3%A7a%20sob%20medida%20em%20impress%C3%A3o%203D%20e%20quero%20um%20or%C3%A7amento.%20Posso%20te%20mandar%20uma%20foto%20de%20refer%C3%AAncia%3F" target="_blank" rel="noopener noreferrer">Tenho uma ideia</a>
+          <button type="button" class="btn btn-avaliar" data-abrir-avaliacao>⭐ Deixar avaliação</button>
         </div>
       </div>
       <figure class="hero-photo">
-        <img src="Maria%20sentada.webp" alt="Miniatura de Maria impressa em 3D pela Núcleo 3D" loading="eager" />
+        <video class="hero-video" src="hero-video.mp4" poster="Maria%20sentada.webp" autoplay muted loop playsinline preload="metadata" aria-label="Impressora 3D da Núcleo 3D produzindo peças"></video>
+        <img class="hero-video-fallback" src="Maria%20sentada.webp" alt="Miniatura de Maria impressa em 3D pela Núcleo 3D" loading="eager" hidden />
       </figure>
       <div class="public-metrics" aria-label="Indicadores da loja">
         <div class="public-metric-item">
@@ -135,6 +140,7 @@
         <span>Total estimado</span>
         <strong id="cart-total">R$ 0,00</strong>
       </div>
+      <p id="cart-desconto" class="cart-desconto" hidden></p>
       <p class="muted small">Prazo de produção: <span id="cart-prazo">3 a 7 dias úteis</span>.</p>
       <a id="cart-send" class="btn btn-whatsapp btn-block" href="#" target="_blank" rel="noopener noreferrer">💬 Finalizar pedido no WhatsApp</a>
       <button type="button" id="cart-clear" class="btn btn-ghost btn-sm btn-block">Limpar carrinho</button>
@@ -150,6 +156,18 @@
           <span class="muted small">Os queridinhos de quem já encomendou</span>
         </div>
         <div id="campeoes-grid" class="product-grid campeoes-grid"></div>
+      </section>
+
+      <section class="info-section kits" aria-labelledby="kits-titulo">
+        <h2 id="kits-titulo">Para qual ocasião?</h2>
+        <p class="muted">Escolha o motivo do presente que a gente mostra as peças que combinam.</p>
+        <div class="kits-grid">
+          <button type="button" class="kit-card" data-kit-busca="jesus maria jose sagrada" data-kit-nome="presente para quem tem fé">🙏<strong>Presente pra quem tem fé</strong><span>Miniaturas e Sagrada Família</span></button>
+          <button type="button" class="kit-card" data-kit-busca="chaveiro mini brinde" data-kit-nome="lembrancinha de festa">🎉<strong>Lembrancinha de festa</strong><span>Chaveiros e minis em quantidade</span></button>
+          <button type="button" class="kit-card" data-kit-busca="casal casamento coracao bolo" data-kit-nome="aniversário de casamento ou namoro">💛<strong>Casamento e namoro</strong><span>Casal com coração e topo de bolo</span></button>
+          <button type="button" class="kit-card" data-kit-busca="decoracao arvore guirlanda art" data-kit-nome="decoração">🏠<strong>Decoração</strong><span>Peças pra deixar a casa com a sua cara</span></button>
+        </div>
+        <p id="kit-msg" class="muted small" role="status"></p>
       </section>
 
       <div class="section-head" id="catalogo">
@@ -199,6 +217,44 @@
       <div id="catalog-grid" class="product-grid"><p class="muted center empty">Carregando produtos…</p></div>
       <p id="catalog-empty" class="muted center empty" hidden>Nenhum produto encontrado.</p>
 
+      <section class="info-section" id="calculadora" aria-labelledby="calc-titulo">
+        <h2 id="calc-titulo">Calculadora rápida de orçamento</h2>
+        <p class="muted">Uma estimativa pra você ter noção de preço. O valor final é confirmado no WhatsApp, sem compromisso.</p>
+        <form id="calc-form" class="calc-form" novalidate>
+          <div class="form-grid">
+            <label class="field"><span>Tipo de peça</span>
+              <select id="calc-tipo">
+                <option value="miniatura">Miniatura</option>
+                <option value="chaveiro">Chaveiro / brinde</option>
+                <option value="decoracao">Decoração</option>
+                <option value="topo">Topo de bolo</option>
+                <option value="personalizado">Personalizado / Funko</option>
+              </select></label>
+            <label class="field"><span>Tamanho aproximado</span>
+              <select id="calc-tamanho">
+                <option value="pequeno">Pequeno (até 5 cm)</option>
+                <option value="medio" selected>Médio (5 a 10 cm)</option>
+                <option value="grande">Grande (acima de 10 cm)</option>
+              </select></label>
+            <label class="field"><span>Quantidade</span><input type="number" id="calc-qtd" min="1" max="500" step="1" value="1" /></label>
+            <label class="field"><span>Personalização (nome, cor, foto)?</span>
+              <select id="calc-pers"><option value="nao">Não</option><option value="sim">Sim</option></select></label>
+          </div>
+          <p id="calc-resultado" class="calc-resultado" role="status"></p>
+          <a id="calc-whatsapp" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Confirmar orçamento no WhatsApp</a>
+        </form>
+      </section>
+
+      <section class="info-section" id="acompanhar" aria-labelledby="acompanhar-titulo">
+        <h2 id="acompanhar-titulo">Acompanhar encomenda</h2>
+        <p class="muted">Recebeu um código da loja? Digite aqui pra ver em que pé está sua peça.</p>
+        <form id="status-form" class="status-form" novalidate>
+          <label class="field"><span>Código da encomenda</span><input type="text" id="status-codigo" maxlength="30" placeholder="Ex: NC3D-1234" autocomplete="off" /></label>
+          <button type="submit" class="btn btn-primary">Consultar</button>
+        </form>
+        <p id="status-resultado" class="status-resultado" role="status"></p>
+      </section>
+
       <section class="info-section" aria-labelledby="como-funciona-titulo">
         <h2 id="como-funciona-titulo">Como funciona a encomenda</h2>
         <div class="steps-grid">
@@ -208,10 +264,10 @@
         </div>
       </section>
 
-      <section class="info-section" aria-labelledby="depoimentos-titulo">
+      <section class="info-section" id="depoimentos" aria-labelledby="depoimentos-titulo">
         <h2 id="depoimentos-titulo">Quem já encomendou</h2>
         <div id="depoimentos-lista" class="depoimentos-grid"><p class="muted center empty">Carregando depoimentos…</p></div>
-        <details class="avaliar-box">
+        <details class="avaliar-box" id="avaliar-box">
           <summary>Já comprou com a gente? Deixe sua avaliação</summary>
           <form id="avaliacao-form" novalidate>
             <div class="form-grid">
@@ -483,9 +539,49 @@
               <label class="field"><span>Margem-alvo (%)</span><input type="number" id="cfg-margem" min="0" max="99" step="any" value="40" /></label>
             </div>
           </fieldset>
+          <fieldset class="group">
+            <legend>Loja: desconto, aviso de datas</legend>
+            <div class="form-grid">
+              <label class="field"><span>Desconto 2 itens (%) — 0 desliga</span><input type="number" id="cfg-desconto2" min="0" max="90" step="any" value="0" /></label>
+              <label class="field"><span>Desconto 3+ itens (%) — 0 desliga</span><input type="number" id="cfg-desconto3" min="0" max="90" step="any" value="0" /></label>
+              <label class="field span-2"><span>Aviso no topo do site (vazio = sem aviso)</span><input type="text" id="cfg-aviso-texto" maxlength="140" placeholder="Ex: Encomendas de Natal até 15/12!" /></label>
+              <label class="field"><span>Mostrar aviso até</span><input type="date" id="cfg-aviso-data" /></label>
+            </div>
+            <p class="muted small">O desconto só aparece no carrinho se você colocar um valor maior que zero. O aviso some sozinho depois da data escolhida.</p>
+          </fieldset>
           <p id="config-error" class="form-error" role="alert" hidden></p>
           <div class="actions"><button type="submit" id="cfg-save" class="btn btn-primary">Salvar configurações</button></div>
         </form>
+      </div>
+      <div class="card">
+        <h2>Relatório de cliques</h2>
+        <p class="muted small">Quantos clientes clicaram no catálogo (não conta seus acessos de ADM).</p>
+        <div id="relatorio-adm" class="relatorio-grid">
+          <div class="relatorio-item"><strong id="rel-pedidos">0</strong><span>Pedidos no WhatsApp</span></div>
+          <div class="relatorio-item"><strong id="rel-consultas">0</strong><span>Consultas no WhatsApp</span></div>
+          <div class="relatorio-item"><strong id="rel-produtos">0</strong><span>Cliques em produtos</span></div>
+          <div class="relatorio-item"><strong id="rel-compartilhamentos">0</strong><span>Compartilhamentos</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Status de encomendas</h2>
+        <p class="muted small">Cadastre um código e passe pro cliente acompanhar no site, em “Acompanhar encomenda”. Requer a regra do Firebase liberada (arquivo de regras).</p>
+        <form id="status-adm-form" novalidate>
+          <div class="form-grid">
+            <label class="field"><span>Código</span><input type="text" id="adm-status-codigo" maxlength="30" placeholder="Ex: NC3D-1234" required /></label>
+            <label class="field"><span>Peça</span><input type="text" id="adm-status-peca" maxlength="80" placeholder="Ex: Mini Jesus 4 cm" /></label>
+            <label class="field"><span>Status</span>
+              <select id="adm-status-valor">
+                <option value="fila">Na fila</option>
+                <option value="imprimindo">Imprimindo</option>
+                <option value="pronto">Pronto pra retirada/entrega</option>
+                <option value="entregue">Entregue</option>
+              </select></label>
+          </div>
+          <div class="actions"><button type="submit" class="btn btn-primary">Salvar status</button></div>
+          <p id="status-adm-msg" class="muted small" role="status"></p>
+        </form>
+        <div id="status-adm-lista" class="avaliacoes-adm"></div>
       </div>
       <div class="card">
         <h2>Avaliações de clientes</h2>
@@ -507,6 +603,8 @@
       <div id="store-info" class="store-info"></div>
     </div>
   </footer>
+
+  <button type="button" id="avaliar-flutuante" class="avaliar-flutuante" data-abrir-avaliacao aria-label="Deixar uma avaliação da Núcleo 3D">⭐ Avaliar</button>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
