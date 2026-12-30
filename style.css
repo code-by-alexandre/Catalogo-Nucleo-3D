@@ -585,3 +585,24 @@ dialog.details .product-card:hover { transform: none; }
   .hero-actions { grid-template-columns: 1fr; max-width: none; }
   .hero-actions .btn { min-height: 50px; width: 100%; }
 }
+
+/* ---------- Pedidos pelo site v7 ---------- */
+.tab-badge { background: var(--warning); color: #241a00; border-radius: 999px; padding: 0.05rem 0.45rem; font-size: 0.72rem; font-weight: 800; }
+.checkout-modal { width: min(560px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.checkout-card { display: grid; gap: 0.8rem; }
+.checkout-card h2 { margin: 0; }
+.checkout-resumo { border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 0.9rem; display: grid; gap: 0.45rem; background: var(--surface-2); }
+.checkout-linha { display: flex; justify-content: space-between; gap: 1rem; }
+.checkout-total { border-top: 1px solid var(--border); padding-top: 0.45rem; font-size: 1.05rem; }
+.checkout-codigo { font-size: 2rem; font-weight: 900; letter-spacing: 0.08em; text-align: center; margin: 0.2rem 0; color: var(--warning); }
+.solicitacoes-lista { display: grid; gap: 0.9rem; margin-top: 1rem; }
+.solicitacao-card { border: 1px solid var(--border); border-radius: 12px; padding: 1rem; display: grid; gap: 0.5rem; }
+.solicitacao-card.pendente { border-color: rgba(255, 200, 87, 0.65); box-shadow: 0 0 0 2px rgba(255, 200, 87, 0.18); }
+.solicitacao-card p { margin: 0; }
+.solicitacao-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.solicitacao-head strong { font-size: 1.1rem; letter-spacing: 0.04em; }
+.solicitacao-itens { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.solicitacao-status { align-items: end; flex-wrap: wrap; }
+.status-etapas { display: flex; gap: 0.4rem; flex-wrap: wrap; list-style: none; padding: 0; margin: 0.8rem 0 0; }
+.status-etapas li { border: 1px solid var(--border); border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.85rem; color: var(--muted); }
+.status-etapas li.feita { background: var(--success); border-color: var(--success); color: #06281a; font-weight: 800; }

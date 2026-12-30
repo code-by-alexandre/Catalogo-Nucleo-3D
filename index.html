@@ -56,6 +56,7 @@
 
     <nav class="tabs" role="tablist" aria-label="Seções">
       <button class="tab active" role="tab" data-tab="catalogo" aria-selected="true">🧩 Catálogo</button>
+      <button class="tab admin-only" role="tab" data-tab="solicitacoes" aria-selected="false" hidden>📥 Solicitações <span id="solicitacoes-badge" class="tab-badge" hidden></span></button>
       <button class="tab admin-only" role="tab" data-tab="vendas" aria-selected="false" hidden>📊 Vendas</button>
       <button class="tab admin-only" role="tab" data-tab="estoque" aria-selected="false" hidden>🧵 Estoque</button>
       <button class="tab admin-only" role="tab" data-tab="config" aria-selected="false" hidden>⚙️ Configurações</button>
@@ -144,10 +145,52 @@
       </div>
       <p id="cart-desconto" class="cart-desconto" hidden></p>
       <p class="muted small">Prazo de produção: <span id="cart-prazo">3 a 7 dias úteis</span>.</p>
+      <button type="button" id="cart-checkout" class="btn btn-primary btn-block">🧾 Solicitar pelo site</button>
       <a id="cart-send" class="btn btn-whatsapp btn-block" href="#" target="_blank" rel="noopener noreferrer">💬 Finalizar pedido no WhatsApp</a>
       <button type="button" id="cart-clear" class="btn btn-ghost btn-sm btn-block">Limpar carrinho</button>
     </div>
   </aside>
+
+  <!-- Checkout: solicitação de pedido pelo site -->
+  <dialog id="checkout-modal" class="modal-card checkout-modal">
+    <form id="checkout-form" class="login-card checkout-card" novalidate>
+      <h2>Solicitar pedido pelo site</h2>
+      <p class="muted small">Preencha seus dados e a forma de pagamento. A loja confirma a solicitação e libera o acompanhamento pelo código que você recebe na tela. O pagamento <strong>não</strong> é feito aqui no site: ele é combinado com a loja.</p>
+      <div id="checkout-resumo" class="checkout-resumo"></div>
+      <label class="field"><span>Seu nome</span><input type="text" id="ck-nome" maxlength="80" autocomplete="name" required placeholder="Ex: Maria Silva" /></label>
+      <label class="field"><span>Seu WhatsApp (com DDD)</span><input type="tel" id="ck-whatsapp" maxlength="20" autocomplete="tel" required placeholder="Ex: 83 99999-9999" /></label>
+      <label class="field"><span>Forma de pagamento</span>
+        <select id="ck-pagamento" required>
+          <option value="pix">Pix</option>
+          <option value="cartao">Cartão</option>
+          <option value="dinheiro_retirada">Dinheiro na retirada</option>
+        </select></label>
+      <label class="field"><span>Entrega ou retirada</span>
+        <select id="ck-entrega" required>
+          <option value="retirada">Retirada em João Pessoa - PB</option>
+          <option value="entrega">Entrega / envio (combinar)</option>
+        </select></label>
+      <label class="field"><span>Observações</span><textarea id="ck-obs" rows="2" maxlength="500" placeholder="Endereço, prazo que você precisa, algum detalhe…"></textarea></label>
+      <input type="text" id="ck-site" tabindex="-1" autocomplete="off" hidden aria-hidden="true" />
+      <p id="checkout-error" class="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" id="checkout-submit" class="btn btn-primary btn-block">Enviar solicitação</button>
+        <button type="button" id="checkout-cancelar" class="btn btn-ghost btn-block">Voltar ao carrinho</button>
+      </div>
+    </form>
+    <div id="checkout-sucesso" class="login-card checkout-card" hidden>
+      <h2>✅ Solicitação enviada!</h2>
+      <p class="muted">Guarde seu código de acompanhamento:</p>
+      <p id="checkout-codigo" class="checkout-codigo"></p>
+      <p class="muted small">A loja ainda vai confirmar seu pedido. Enquanto isso, ao consultar o código aqui no site aparece “aguardando confirmação da loja”. Depois da liberação, você acompanha cada etapa da impressão.</p>
+      <p class="muted small"><strong>Pra avisar a loja agora</strong>, toque no botão abaixo e envie a mensagem já preenchida no WhatsApp:</p>
+      <div class="actions">
+        <a id="checkout-whatsapp" class="btn btn-whatsapp btn-block" href="#" target="_blank" rel="noopener noreferrer">💬 Avisar a loja no WhatsApp</a>
+        <button type="button" id="checkout-acompanhar" class="btn btn-secondary btn-block">Acompanhar meu pedido</button>
+        <button type="button" id="checkout-fechar" class="btn btn-ghost btn-block">Fechar</button>
+      </div>
+    </div>
+  </dialog>
 
   <main class="container">
     <!-- CATÁLOGO PÚBLICO -->
@@ -249,9 +292,9 @@
 
       <section class="info-section" id="acompanhar" aria-labelledby="acompanhar-titulo">
         <h2 id="acompanhar-titulo">Acompanhar encomenda</h2>
-        <p class="muted">Recebeu um código da loja? Digite aqui pra ver em que pé está sua peça.</p>
+        <p class="muted">Solicitou pelo site ou recebeu um código da loja? Digite aqui pra ver em que pé está sua peça.</p>
         <form id="status-form" class="status-form" novalidate>
-          <label class="field"><span>Código da encomenda</span><input type="text" id="status-codigo" maxlength="30" placeholder="Ex: NC3D-1234" autocomplete="off" /></label>
+          <label class="field"><span>Código da encomenda</span><input type="text" id="status-codigo" maxlength="30" placeholder="Ex: N3D-ABC123" autocomplete="off" /></label>
           <button type="submit" class="btn btn-primary">Consultar</button>
         </form>
         <p id="status-resultado" class="status-resultado" role="status"></p>
@@ -261,7 +304,7 @@
         <h2 id="como-funciona-titulo">Como funciona a encomenda</h2>
         <div class="steps-grid">
           <article class="step-card"><strong>1</strong><h3>Escolha ou imagine</h3><p class="muted">Escolha uma peça do catálogo ou conte sua ideia. Cor, tamanho e nome podem ser personalizados.</p></article>
-          <article class="step-card"><strong>2</strong><h3>Aprove no WhatsApp</h3><p class="muted">Você recebe o orçamento e combinamos pagamento, prazo e entrega antes de produzir.</p></article>
+          <article class="step-card"><strong>2</strong><h3>Solicite pelo site</h3><p class="muted">Monte o carrinho, informe a forma de pagamento e receba um código de acompanhamento. A loja confirma e libera o pedido antes de produzir. Se preferir, finalize pelo WhatsApp.</p></article>
           <article class="step-card"><strong>3</strong><h3>Produção e entrega</h3><p class="muted">Prazo estimado de 3 a 7 dias úteis, conforme a fila e a personalização. Retirada em João Pessoa - PB ou envio.</p></article>
         </div>
       </section>
@@ -294,7 +337,7 @@
         <div class="faq-list">
           <details><summary>Qual é o prazo de produção?</summary><p class="muted">O prazo estimado é de 3 a 7 dias úteis, conforme o volume, a fila de impressão e a personalização. O prazo da sua peça é confirmado no WhatsApp antes do pagamento.</p></details>
           <details><summary>Posso personalizar cor, tamanho ou nome?</summary><p class="muted">Pode. Ao adicionar a peça ao carrinho, você informa cor, tamanho e nome ou texto. Se alguma opção mudar o preço, avisamos no orçamento antes de produzir.</p></details>
-          <details><summary>Quais são as formas de pagamento?</summary><p class="muted">PIX, cartão ou marketplace. As condições da sua encomenda são combinadas no WhatsApp.</p></details>
+          <details><summary>Quais são as formas de pagamento?</summary><p class="muted">Pix, cartão ou dinheiro na retirada. Ao solicitar pelo site você informa a forma escolhida; o pagamento em si é combinado com a loja, não é feito aqui no site.</p></details>
           <details><summary>Vocês entregam?</summary><p class="muted">Sim: retirada em João Pessoa - PB ou envio. O valor e o prazo da entrega são combinados no WhatsApp conforme o endereço.</p></details>
           <details><summary>E se a peça vier com defeito?</summary><p class="muted">Fala com a gente no WhatsApp assim que receber, com foto da peça, que resolvemos: reparo, troca ou reembolso conforme o caso.</p></details>
           <details><summary>Vocês fazem uma ideia que não está no catálogo?</summary><p class="muted">Fazemos peças sob medida. Manda sua ideia, foto ou referência no WhatsApp ou no Direct do @onucleo_3d que avaliamos e passamos o orçamento.</p></details>
@@ -324,6 +367,18 @@
         </div>
       </form>
     </dialog>
+
+    <!-- SOLICITAÇÕES DE PEDIDO (ADM) -->
+    <section id="tab-solicitacoes" class="tab-panel admin-only" role="tabpanel" hidden>
+      <div class="card">
+        <div class="section-head">
+          <h2>📥 Solicitações de pedido pelo site</h2>
+          <span class="muted small" id="solicitacoes-resumo"></span>
+        </div>
+        <p class="muted small">Pedidos que os clientes enviaram pelo site. Ao <strong>liberar</strong>, a venda é criada automaticamente em Vendas (uma por item, com custo calculado), os contadores de vendas sobem e o código do cliente passa a mostrar as etapas em “Acompanhar encomenda”. Depois é só atualizar o status conforme a impressão avança.</p>
+        <div id="solicitacoes-lista" class="solicitacoes-lista"><p class="muted small">Carregando…</p></div>
+      </div>
+    </section>
 
     <!-- VENDAS (ADM) -->
     <section id="tab-vendas" class="tab-panel admin-only" role="tabpanel" hidden>
@@ -557,7 +612,7 @@
       </div>
       <div class="card">
         <h2>Backup da loja</h2>
-        <p class="muted small">Baixa um arquivo com produtos, vendas, estoque, configurações, avaliações e status de encomendas. Guarde num lugar seguro — é sua cópia de segurança se algo for excluído por engano.</p>
+        <p class="muted small">Baixa um arquivo com produtos, vendas, estoque, configurações, avaliações, solicitações de pedido e status de encomendas. Guarde num lugar seguro — é sua cópia de segurança se algo for excluído por engano.</p>
         <div class="actions"><button type="button" id="export-tudo-btn" class="btn btn-primary">⬇ Exportar tudo (backup)</button></div>
       </div>
       <div class="card">
@@ -575,10 +630,11 @@
         <p class="muted small">Cadastre um código e passe pro cliente acompanhar no site, em “Acompanhar encomenda”. Requer a regra do Firebase liberada (arquivo de regras).</p>
         <form id="status-adm-form" novalidate>
           <div class="form-grid">
-            <label class="field"><span>Código</span><input type="text" id="adm-status-codigo" maxlength="30" placeholder="Ex: NC3D-1234" required /></label>
+            <label class="field"><span>Código</span><input type="text" id="adm-status-codigo" maxlength="30" placeholder="Ex: N3D-ABC123" required /></label>
             <label class="field"><span>Peça</span><input type="text" id="adm-status-peca" maxlength="80" placeholder="Ex: Mini Jesus 4 cm" /></label>
             <label class="field"><span>Status</span>
               <select id="adm-status-valor">
+                <option value="recebido">Pedido recebido</option>
                 <option value="fila">Na fila</option>
                 <option value="imprimindo">Imprimindo</option>
                 <option value="pronto">Pronto pra retirada/entrega</option>

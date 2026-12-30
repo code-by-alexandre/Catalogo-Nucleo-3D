@@ -16,6 +16,7 @@ import {
   getDocs,
   getDoc,
   serverTimestamp,
+  runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -35,6 +36,8 @@ const COL_VENDAS = "vendas_3d";
 const COL_CATALOGO = "catalogo_3d";
 const COL_ESTOQUE = "estoque_3d";
 const COL_CONFIG = "config_3d";
+const COL_PEDIDOS = "pedidos_solicitacoes";
+const COL_STATUS = "encomendas_status";
 const DOC_VITRINE_PUBLICA = doc(db, "config_publica", "nucleo3d");
 const DOC_METRICAS_PUBLICAS = doc(db, "metricas_publicas", "resumo");
 const VISIT_SESSION_KEY = "nucleo3d_visit_counted_v2";
@@ -180,6 +183,7 @@ const state = {
   lastSuggested: null,
   metricsDocSales: 0,
   catalogoCarregado: false,
+  solicitacoes: [],
 };
 
 function totalGeralVendasCatalogo() {
@@ -412,7 +416,13 @@ function startAdminListeners(uid) {
       renderCatalogo();
       renderCart();
       if (saleFormIsPristine()) applyConfigToSaleForm();
-    }, onErr("configurações"))
+    }, onErr("configurações")),
+    onSnapshot(collection(db, COL_PEDIDOS), (snap) => {
+      state.solicitacoes = snap.docs
+        .map((d) => ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id }))
+        .sort((a, b) => (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0));
+      renderSolicitacoes();
+    }, onErr("solicitações"))
   );
 }
 function stopAdminListeners() {
@@ -577,6 +587,7 @@ function renderCart() {
     $("cart-send").classList.toggle("btn-disabled", vazio);
     $("cart-send").setAttribute("aria-disabled", String(vazio));
   }
+  if ($("cart-checkout")) $("cart-checkout").disabled = state.cart.length === 0;
 }
 $("cart-send")?.addEventListener("click", (e) => {
   if (state.cart.length === 0) e.preventDefault();
@@ -606,6 +617,368 @@ $("cart-items")?.addEventListener("click", (e) => {
     }
   }
 });
+
+
+// ---------- Solicitação de pedido pelo site (checkout) ----------
+// O cliente monta o carrinho, informa nome/WhatsApp/pagamento/entrega e
+// envia. Grava em pedidos_solicitacoes (status aguardando_liberacao) e cria
+// o código público em encomendas_status (só código, peça e prazo — sem dados
+// pessoais). A venda só nasce quando o ADM libera, na aba Solicitações.
+const PAGAMENTO_LABEL = { pix: "Pix", cartao: "Cartão", dinheiro_retirada: "Dinheiro na retirada" };
+const ENTREGA_LABEL = { retirada: "Retirada em João Pessoa - PB", entrega: "Entrega / envio (combinar)" };
+const SOLICITACAO_LABEL = { aguardando_liberacao: "⏳ Aguardando liberação", liberada: "✅ Liberada", recusada: "🚫 Recusada" };
+const ACOMPANHAMENTO_LABEL = { recebido: "Pedido recebido", fila: "Na fila", imprimindo: "Em impressão", pronto: "Pronto", entregue: "Entregue" };
+
+function gerarCodigoPedido() {
+  // Sem letras/números que confundem (0/O, 1/I/L): 31^6 ≈ 887 milhões de códigos
+  const alfabeto = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(6);
+  (window.crypto || crypto).getRandomValues(bytes);
+  return `N3D-${[...bytes].map((b) => alfabeto[b % alfabeto.length]).join("")}`;
+}
+
+function resumoCarrinho() {
+  const itens = state.cart.map((i) => ({
+    produtoId: String(i.id || ""),
+    nome: String(i.nome || "").slice(0, 120),
+    precoUnitario: round2(i.preco),
+    quantidade: Math.max(1, Math.floor(num(i.qtd)) || 1),
+    personalizacao: opcoesTexto(i.opcoes).slice(0, 300),
+  }));
+  const totalQtd = itens.reduce((s, i) => s + i.quantidade, 0);
+  const subtotal = round2(itens.reduce((s, i) => s + i.quantidade * i.precoUnitario, 0));
+  const desconto = descontoCarrinho(totalQtd, subtotal);
+  return { itens, totalQtd, subtotal, descontoValor: round2(desconto.valor), descontoPct: desconto.pct, total: round2(subtotal - desconto.valor) };
+}
+
+function validarCheckout({ nome, whatsapp, pagamento, entrega }) {
+  if (!state.cart.length) return "Seu carrinho está vazio.";
+  if (nome.trim().length < 2) return "Informe seu nome.";
+  const fone = normalizeWhatsapp(whatsapp);
+  if (!fone) return "Informe um WhatsApp válido, com DDD.";
+  if (!PAGAMENTO_LABEL[pagamento]) return "Escolha a forma de pagamento.";
+  if (!ENTREGA_LABEL[entrega]) return "Escolha entrega ou retirada.";
+  return "";
+}
+
+let ultimoCodigoPedido = "";
+function abrirCheckout() {
+  if (!state.cart.length) return toast("Seu carrinho está vazio.", true);
+  const modal = $("checkout-modal");
+  if (!modal?.showModal) return;
+  const r = resumoCarrinho();
+  $("checkout-resumo").innerHTML =
+    r.itens.map((i) => `<div class="checkout-linha"><span>${i.quantidade}x ${esc(i.nome)}${i.personalizacao ? `<br><span class="muted small">${esc(i.personalizacao)}</span>` : ""}</span><strong>${fmtMoney(i.quantidade * i.precoUnitario)}</strong></div>`).join("") +
+    (r.descontoValor > 0 ? `<div class="checkout-linha"><span>Desconto (${r.descontoPct}%)</span><strong>−${fmtMoney(r.descontoValor)}</strong></div>` : "") +
+    `<div class="checkout-linha checkout-total"><span>Total estimado</span><strong>${fmtMoney(r.total)}</strong></div>
+     <p class="muted small">Prazo de produção: ${esc(state.config.prazo || "3 a 7 dias úteis")} após a confirmação da loja.</p>`;
+  showError("checkout-error", "");
+  $("checkout-form").hidden = false;
+  $("checkout-sucesso").hidden = true;
+  $("cart-drawer").hidden = true;
+  modal.showModal();
+}
+$("cart-checkout")?.addEventListener("click", abrirCheckout);
+$("checkout-cancelar")?.addEventListener("click", () => {
+  $("checkout-modal")?.close();
+  $("cart-drawer").hidden = false;
+});
+$("checkout-fechar")?.addEventListener("click", () => $("checkout-modal")?.close());
+$("checkout-acompanhar")?.addEventListener("click", () => {
+  $("checkout-modal")?.close();
+  if ($("status-codigo")) $("status-codigo").value = ultimoCodigoPedido;
+  document.getElementById("acompanhar")?.scrollIntoView({ behavior: "smooth" });
+  $("status-form")?.requestSubmit();
+});
+
+$("checkout-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showError("checkout-error", "");
+  if ($("ck-site")?.value) return; // campo anti-robô
+  const dados = {
+    nome: $("ck-nome").value.trim().slice(0, 80),
+    whatsapp: $("ck-whatsapp").value.trim(),
+    pagamento: $("ck-pagamento").value,
+    entrega: $("ck-entrega").value,
+    observacoes: $("ck-obs").value.trim().slice(0, 500),
+  };
+  const erro = validarCheckout(dados);
+  if (erro) return showError("checkout-error", erro);
+  const fone = normalizeWhatsapp(dados.whatsapp);
+  const r = resumoCarrinho();
+  const prazo = String(state.config.prazo || "3 a 7 dias úteis").slice(0, 60);
+  const pecaResumo = r.itens.map((i) => `${i.quantidade}x ${i.nome}`).join(", ").slice(0, 120);
+
+  const btn = $("checkout-submit");
+  btn.disabled = true;
+  btn.textContent = "Enviando…";
+  try {
+    let codigo = "";
+    // Transação: só grava se o código ainda não existir (sem colisão nem sobrescrita)
+    for (let tentativa = 0; tentativa < 5 && !codigo; tentativa += 1) {
+      const candidato = gerarCodigoPedido();
+      const statusRef = doc(db, COL_STATUS, candidato);
+      const pedidoRef = doc(collection(db, COL_PEDIDOS));
+      const gravou = await runTransaction(db, async (tx) => {
+        const existente = await tx.get(statusRef);
+        if (existente.exists()) return false;
+        tx.set(statusRef, {
+          codigo: candidato,
+          status: "aguardando_liberacao",
+          peca: pecaResumo,
+          prazoEstimado: prazo,
+          criadoEm: serverTimestamp(),
+          atualizadoEm: serverTimestamp(),
+        });
+        tx.set(pedidoRef, {
+          codigo: candidato,
+          status: "aguardando_liberacao",
+          clienteNome: dados.nome,
+          clienteWhatsapp: fone,
+          formaPagamento: dados.pagamento,
+          entrega: dados.entrega,
+          observacoes: dados.observacoes,
+          itens: r.itens,
+          subtotal: r.subtotal,
+          desconto: r.descontoValor,
+          total: r.total,
+          prazoEstimado: prazo,
+          origem: "site",
+          criadoEm: serverTimestamp(),
+          atualizadoEm: serverTimestamp(),
+        });
+        return true;
+      });
+      if (gravou) codigo = candidato;
+    }
+    if (!codigo) throw new Error("Não consegui gerar um código agora. Tente de novo.");
+
+    ultimoCodigoPedido = codigo;
+    const linhasWhats = [
+      `Olá! Acabei de solicitar um pedido pelo site da *${state.config.nome || "Núcleo 3D"}*.`,
+      `• Código: *${codigo}*`,
+      `• Nome: ${dados.nome}`,
+      ...r.itens.map((i) => `• ${i.quantidade}x ${i.nome} — ${fmtMoney(i.quantidade * i.precoUnitario)}${i.personalizacao ? `\n  ${i.personalizacao}` : ""}`),
+      ...(r.descontoValor > 0 ? [`Desconto: −${fmtMoney(r.descontoValor)}`] : []),
+      `Total estimado: ${fmtMoney(r.total)}`,
+      `Pagamento: ${PAGAMENTO_LABEL[dados.pagamento]}`,
+      `Entrega: ${ENTREGA_LABEL[dados.entrega]}`,
+      ...(dados.observacoes ? [`Obs.: ${dados.observacoes}`] : []),
+      "Pode confirmar meu pedido, por favor?",
+    ];
+    $("checkout-codigo").textContent = codigo;
+    $("checkout-whatsapp").href = `https://wa.me/${whatsappLoja()}?text=${encodeURIComponent(linhasWhats.join("\n"))}`;
+    $("checkout-form").hidden = true;
+    $("checkout-sucesso").hidden = false;
+    state.cart = [];
+    saveCart();
+    e.target.reset();
+  } catch (err) {
+    console.error("Erro ao enviar solicitação:", err);
+    showError("checkout-error", "Não consegui enviar pelo site agora. Você pode finalizar pelo WhatsApp no carrinho, ou tentar de novo em instantes.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Enviar solicitação";
+  }
+});
+
+// ---------- ADM: solicitações, liberação e acompanhamento ----------
+function renderSolicitacoes() {
+  const lista = $("solicitacoes-lista");
+  if (!lista) return;
+  const ordem = { aguardando_liberacao: 0, liberada: 1, recusada: 2 };
+  const itens = [...state.solicitacoes].sort((a, b) =>
+    (ordem[a.status] ?? 3) - (ordem[b.status] ?? 3) ||
+    (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0));
+  const pendentes = itens.filter((s) => s.status === "aguardando_liberacao").length;
+  const badge = $("solicitacoes-badge");
+  if (badge) {
+    badge.hidden = pendentes === 0;
+    badge.textContent = String(pendentes);
+  }
+  if ($("solicitacoes-resumo")) {
+    $("solicitacoes-resumo").textContent = pendentes
+      ? `${pendentes} aguardando liberação`
+      : "Nenhuma aguardando liberação";
+  }
+  if (!itens.length) {
+    lista.innerHTML = `<p class="muted small">Nenhuma solicitação pelo site ainda. Quando um cliente solicitar, ela aparece aqui.</p>`;
+    return;
+  }
+  lista.innerHTML = itens.map((s) => {
+    const quando = s.criadoEm?.toMillis?.() ? fmtDateTime(s.criadoEm.toMillis()) : "";
+    const fone = normalizeWhatsapp(s.clienteWhatsapp);
+    const itensTxt = (Array.isArray(s.itens) ? s.itens : [])
+      .map((i) => `<li>${Math.max(1, Math.floor(num(i.quantidade)) || 1)}x ${esc(i.nome)} — ${fmtMoney(num(i.quantidade) * num(i.precoUnitario))}${i.personalizacao ? `<br><span class="muted small">${esc(i.personalizacao)}</span>` : ""}</li>`)
+      .join("");
+    const acoes = s.status === "aguardando_liberacao"
+      ? `<div class="actions">
+           <button type="button" class="btn btn-primary btn-sm" data-sol-liberar="${esc(s.id)}">✅ Liberar e gerar venda</button>
+           <button type="button" class="btn btn-danger btn-sm" data-sol-recusar="${esc(s.id)}">Recusar</button>
+           ${fone ? `<a class="btn btn-whatsapp btn-sm" href="https://wa.me/${esc(fone)}?text=${encodeURIComponent(`Olá, ${s.clienteNome || ""}! Aqui é da Núcleo 3D, sobre seu pedido ${s.codigo} solicitado pelo site.`)}" target="_blank" rel="noopener noreferrer">WhatsApp do cliente</a>` : ""}
+         </div>`
+      : s.status === "liberada"
+        ? `<div class="actions solicitacao-status">
+             <label class="field"><span>Status do acompanhamento (código ${esc(s.codigo)})</span>
+               <select data-sol-status="${esc(s.id)}">
+                 ${["recebido", "imprimindo", "pronto", "entregue"].map((st) => `<option value="${st}" ${st === (s.statusAcompanhamento || "recebido") ? "selected" : ""}>${ACOMPANHAMENTO_LABEL[st]}</option>`).join("")}
+               </select></label>
+             ${fone ? `<a class="btn btn-whatsapp btn-sm" href="https://wa.me/${esc(fone)}?text=${encodeURIComponent(`Olá, ${s.clienteNome || ""}! Aqui é da Núcleo 3D, sobre seu pedido ${s.codigo}.`)}" target="_blank" rel="noopener noreferrer">WhatsApp do cliente</a>` : ""}
+           </div>`
+        : "";
+    return `
+      <article class="solicitacao-card ${s.status === "aguardando_liberacao" ? "pendente" : ""}">
+        <div class="solicitacao-head">
+          <strong>${esc(s.codigo || "—")}</strong>
+          <span class="pill">${esc(SOLICITACAO_LABEL[s.status] || s.status || "")}</span>
+          <span class="muted small">${esc(quando)}</span>
+        </div>
+        <p><strong>${esc(s.clienteNome || "Cliente")}</strong>${s.clienteWhatsapp ? ` · WhatsApp ${esc(s.clienteWhatsapp)}` : ""}</p>
+        <ul class="solicitacao-itens">${itensTxt}</ul>
+        <p class="muted small">
+          Pagamento: <strong>${esc(PAGAMENTO_LABEL[s.formaPagamento] || s.formaPagamento || "—")}</strong> ·
+          ${esc(ENTREGA_LABEL[s.entrega] || s.entrega || "")}
+          ${num(s.desconto) > 0 ? ` · Desconto ${fmtMoney(s.desconto)}` : ""}
+        </p>
+        ${s.observacoes ? `<p class="muted small">Obs.: ${esc(s.observacoes)}</p>` : ""}
+        <p>Total: <strong>${fmtMoney(s.total)}</strong></p>
+        ${acoes}
+      </article>`;
+  }).join("");
+}
+
+// Liberar: cria a venda automática (uma por item, formato de vendas_3d),
+// sobe contadores como a venda manual e abre o acompanhamento do código.
+async function liberarSolicitacao(sol) {
+  const user = auth.currentUser;
+  if (!user) return;
+  const c = state.config;
+  const itens = Array.isArray(sol.itens) ? sol.itens : [];
+  if (!itens.length) return toast("Solicitação sem itens.", true);
+  const fatorDesconto = num(sol.subtotal) > 0 ? num(sol.total) / num(sol.subtotal) : 1;
+
+  const vendaIds = await runTransaction(db, async (tx) => {
+    const solRef = doc(db, COL_PEDIDOS, sol.id);
+    const atual = await tx.get(solRef);
+    if (!atual.exists() || atual.data().status !== "aguardando_liberacao") {
+      throw new Error("Esta solicitação já foi liberada ou recusada.");
+    }
+    const ids = [];
+    let totalQtd = 0;
+    const vendidosPorProduto = new Map();
+    for (const item of itens) {
+      const qtd = Math.max(1, Math.floor(num(item.quantidade)) || 1);
+      const prod = state.catalogo.find((p) => p.id === item.produtoId);
+      const precoVenda = round2(num(item.precoUnitario) * fatorDesconto);
+      const f = {
+        nome: String(item.nome || prod?.nome || "Peça 3D").slice(0, 120),
+        cliente: String(sol.clienteNome || "").slice(0, 80),
+        status: "producao",
+        roloId: null,
+        produtoId: prod ? prod.id : null,
+        quantidade: qtd,
+        peso: num(prod?.peso),
+        horas: num(prod?.horas),
+        precoRolo: num(c.precoRolo),
+        perdaPct: num(c.perdaPct),
+        energiaPorHora: ENERGIA_POR_HORA,
+        deprecHora: num(c.deprecHora),
+        extras: num(c.extras),
+        maoObra: num(c.maoObra),
+        taxaPct: num(c.taxaPct),
+        margemAlvo: num(c.margemAlvo),
+        precoVenda,
+      };
+      const r = calcular(f);
+      const ref = doc(collection(db, COL_VENDAS));
+      tx.set(ref, {
+        uid: user.uid,
+        ...f,
+        receita: r.receita,
+        custoFilamento: r.custoFilamento,
+        custoEnergia: r.custoEnergia,
+        custoOutros: r.custoOutros,
+        custoTaxa: r.custoTaxa,
+        custoTotal: r.custoTotal,
+        lucro: r.lucro,
+        gramasConsumidos: r.gramasTotal,
+        codigoPedido: sol.codigo || "",
+        solicitacaoId: sol.id,
+        formaPagamento: sol.formaPagamento || "",
+        entrega: sol.entrega || "",
+        personalizacao: String(item.personalizacao || "").slice(0, 300),
+        origem: "site",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      ids.push(ref.id);
+      totalQtd += qtd;
+      if (prod) vendidosPorProduto.set(prod.id, (vendidosPorProduto.get(prod.id) || 0) + qtd);
+    }
+    tx.set(DOC_METRICAS_PUBLICAS, { vendasRealizadas: increment(totalQtd), atualizadoEm: serverTimestamp() }, { merge: true });
+    vendidosPorProduto.forEach((qtd, prodId) => {
+      tx.update(doc(db, COL_CATALOGO, prodId), { vendidos: increment(qtd) });
+    });
+    tx.update(solRef, {
+      status: "liberada",
+      statusAcompanhamento: "recebido",
+      vendaIds: ids,
+      liberadaEm: serverTimestamp(),
+      atualizadoEm: serverTimestamp(),
+    });
+    tx.set(doc(db, COL_STATUS, sol.codigo), {
+      codigo: sol.codigo,
+      status: "recebido",
+      peca: itens.map((i) => `${Math.max(1, Math.floor(num(i.quantidade)) || 1)}x ${i.nome}`).join(", ").slice(0, 120),
+      prazoEstimado: String(sol.prazoEstimado || c.prazo || "3 a 7 dias úteis").slice(0, 60),
+      atualizadoEm: serverTimestamp(),
+    }, { merge: true });
+    return ids;
+  });
+  toast(`Pedido ${sol.codigo} liberado: ${vendaIds.length} venda(s) criada(s) e acompanhamento aberto.`);
+}
+
+$("solicitacoes-lista")?.addEventListener("click", async (e) => {
+  const liberarId = e.target.closest("[data-sol-liberar]")?.dataset.solLiberar;
+  const recusarId = e.target.closest("[data-sol-recusar]")?.dataset.solRecusar;
+  const sol = state.solicitacoes.find((s) => s.id === (liberarId || recusarId));
+  if (!sol) return;
+  try {
+    if (liberarId) {
+      if (!window.confirm(`Liberar o pedido ${sol.codigo} de ${sol.clienteNome || "cliente"} (${fmtMoney(sol.total)})? A venda é criada automaticamente e o acompanhamento do cliente é aberto.`)) return;
+      await liberarSolicitacao(sol);
+    }
+    if (recusarId) {
+      if (!window.confirm(`Recusar a solicitação ${sol.codigo}? O cliente verá que o pedido não foi confirmado ao consultar o código.`)) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, COL_PEDIDOS, sol.id), { status: "recusada", atualizadoEm: serverTimestamp() });
+      if (sol.codigo) {
+        batch.set(doc(db, COL_STATUS, sol.codigo), { codigo: sol.codigo, status: "recusado", atualizadoEm: serverTimestamp() }, { merge: true });
+      }
+      await batch.commit();
+      toast(`Solicitação ${sol.codigo} recusada.`);
+    }
+  } catch (err) {
+    toast(err.message || "Não consegui concluir. Confira as regras do Firebase.", true);
+  }
+});
+$("solicitacoes-lista")?.addEventListener("change", async (e) => {
+  const id = e.target.closest("[data-sol-status]")?.dataset.solStatus;
+  const sol = state.solicitacoes.find((s) => s.id === id);
+  if (!sol?.codigo) return;
+  const novo = e.target.value;
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, COL_STATUS, sol.codigo), { codigo: sol.codigo, status: novo, atualizadoEm: serverTimestamp() }, { merge: true });
+    batch.update(doc(db, COL_PEDIDOS, sol.id), { statusAcompanhamento: novo, atualizadoEm: serverTimestamp() });
+    await batch.commit();
+    toast(`Pedido ${sol.codigo}: ${ACOMPANHAMENTO_LABEL[novo] || novo}. O cliente já vê no site.`);
+  } catch (err) {
+    toast(err.message || "Não consegui atualizar o status.", true);
+    renderSolicitacoes();
+  }
+});
+
 
 // Configurações
 function fillConfigForm() {
@@ -1541,6 +1914,7 @@ $("export-tudo-btn")?.addEventListener("click", async () => {
       configuracoes: await buscar("configurações", getDoc(doc(db, COL_CONFIG, user.uid)).then((d) => (d.exists() ? serializar(d.data()) : null))),
       avaliacoes: await buscar("avaliações", docsDe(collection(db, "avaliacoes_3d"))),
       statusEncomendas: await buscar("status de encomendas", docsDe(collection(db, "encomendas_status"))),
+      pedidosSolicitacoes: await buscar("solicitações de pedido", docsDe(collection(db, COL_PEDIDOS))),
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
     const a = document.createElement("a");

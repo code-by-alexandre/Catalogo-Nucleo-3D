@@ -366,7 +366,17 @@ atualizarCalculadora();
 
 // ---------- Status da encomenda ----------
 const STATUS_COL = "encomendas_status";
-const STATUS_ROTULOS = { fila: "🕐 Na fila de produção", imprimindo: "🖨️ Imprimindo agora", pronto: "✅ Pronto pra retirada/entrega", entregue: "🎉 Entregue" };
+const STATUS_ROTULOS = {
+  aguardando_liberacao: "⏳ Aguardando confirmação da loja",
+  recebido: "🧾 Pedido recebido pela loja",
+  fila: "🕐 Na fila de produção",
+  imprimindo: "🖨️ Em impressão agora",
+  pronto: "✅ Pronto pra retirada/entrega",
+  entregue: "🎉 Entregue",
+  recusado: "🚫 Pedido não confirmado",
+};
+const STATUS_ETAPAS = ["recebido", "imprimindo", "pronto", "entregue"];
+const STATUS_ETAPA_ROTULOS = { recebido: "Recebido", imprimindo: "Em impressão", pronto: "Pronto", entregue: "Entregue" };
 document.getElementById("status-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const codigo = (document.getElementById("status-codigo")?.value || "").trim().toUpperCase();
@@ -381,7 +391,18 @@ document.getElementById("status-form")?.addEventListener("submit", async (e) => 
       return;
     }
     const dados = snap.data();
-    saida.innerHTML = `<strong>${escTxt(STATUS_ROTULOS[dados.status] || dados.status || "Em andamento")}</strong>${dados.peca ? `<br><span class="muted">${escTxt(dados.peca)} · código ${escTxt(codigo)}</span>` : ""}`;
+    // Consulta pública mostra só código, peça, prazo e etapa — nenhum dado pessoal
+    const etapaAtual = dados.status === "fila" ? "recebido" : dados.status;
+    const indice = STATUS_ETAPAS.indexOf(etapaAtual);
+    const etapas = indice >= 0
+      ? `<ol class="status-etapas">${STATUS_ETAPAS.map((et, i) => `<li class="${i <= indice ? "feita" : ""}">${i < indice ? "✓ " : ""}${escTxt(STATUS_ETAPA_ROTULOS[et])}</li>`).join("")}</ol>`
+      : "";
+    const aviso = dados.status === "aguardando_liberacao"
+      ? `<br><span class="muted">Sua solicitação chegou. Assim que a loja confirmar, as etapas da impressão aparecem aqui.</span>`
+      : dados.status === "recusado"
+        ? `<br><span class="muted">Fala com a loja no WhatsApp pra entender e refazer o pedido, se quiser.</span>`
+        : "";
+    saida.innerHTML = `<strong>${escTxt(STATUS_ROTULOS[dados.status] || dados.status || "Em andamento")}</strong>${dados.peca ? `<br><span class="muted">${escTxt(dados.peca)} · código ${escTxt(codigo)}</span>` : ""}${dados.prazoEstimado ? `<br><span class="muted">Prazo estimado de produção: ${escTxt(dados.prazoEstimado)}</span>` : ""}${aviso}${etapas}`;
   } catch {
     saida.innerHTML = `A consulta pelo site ainda não está liberada. <a href="https://wa.me/5583993182508?text=${encodeURIComponent(`Olá! Quero saber o status da minha encomenda (código ${codigo}).`)}" target="_blank" rel="noopener noreferrer"><strong>Pergunta no WhatsApp</strong></a> que a gente responde rapidinho.`;
   }
