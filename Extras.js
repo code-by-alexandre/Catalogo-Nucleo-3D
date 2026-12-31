@@ -19,7 +19,7 @@ import {
 
 const LOJA_PADRAO = {
   "Prazo de finalização": "3 a 7 dias úteis",
-  "Pagamento": "PIX, cartão ou marketplace",
+  "Pagamento": "Pix, cartão de crédito, cartão de débito ou dinheiro na retirada",
   "Entrega": "Retirada em João Pessoa - PB ou envio",
   "Instagram": "onucleo_3d",
 };
@@ -311,9 +311,10 @@ document.addEventListener("click", (e) => {
   if (!kit) return;
   const busca = document.getElementById("cat-busca");
   const termos = (kit.dataset.kitBusca || "").split(" ").filter(Boolean);
-  // Tenta o primeiro termo que encontrar produtos; a busca do catálogo é por texto
+  // Todos os termos do kit: "a | b | c" na busca do catálogo significa
+  // "qualquer um destes" (cada termo sozinho continua valendo por palavra)
   if (busca) {
-    busca.value = termos[0] || "";
+    busca.value = termos.join(" | ");
     busca.dispatchEvent(new Event("input", { bubbles: true }));
   }
   document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });

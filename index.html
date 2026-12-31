@@ -8,7 +8,13 @@
   <meta property="og:title" content="Núcleo 3D — Impressão 3D em João Pessoa" />
   <meta property="og:description" content="Peças personalizadas em impressão 3D, feitas sob medida em João Pessoa - PB. Feito em camadas, pensando com você." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="store-logo.png" />
+  <meta property="og:url" content="https://code-by-alexandre.github.io/Catalogo-Nucleo-3D/" />
+  <meta property="og:image" content="https://code-by-alexandre.github.io/Catalogo-Nucleo-3D/store-logo.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Núcleo 3D — Impressão 3D em João Pessoa" />
+  <meta name="twitter:description" content="Peças personalizadas em impressão 3D, feitas sob medida em João Pessoa - PB. Feito em camadas, pensando com você." />
+  <meta name="twitter:image" content="https://code-by-alexandre.github.io/Catalogo-Nucleo-3D/store-logo.png" />
+  <link rel="canonical" href="https://code-by-alexandre.github.io/Catalogo-Nucleo-3D/" />
   <title>Núcleo 3D — Impressão 3D em João Pessoa | Catálogo</title>
   <script type="application/ld+json">
   {
@@ -162,7 +168,8 @@
       <label class="field"><span>Forma de pagamento</span>
         <select id="ck-pagamento" required>
           <option value="pix">Pix</option>
-          <option value="cartao">Cartão</option>
+          <option value="cartao_credito">Cartão de crédito</option>
+          <option value="cartao_debito">Cartão de débito</option>
           <option value="dinheiro_retirada">Dinheiro na retirada</option>
         </select></label>
       <label class="field"><span>Entrega ou retirada</span>
@@ -183,8 +190,10 @@
       <p class="muted">Guarde seu código de acompanhamento:</p>
       <p id="checkout-codigo" class="checkout-codigo"></p>
       <p class="muted small">A loja ainda vai confirmar seu pedido. Enquanto isso, ao consultar o código aqui no site aparece “aguardando confirmação da loja”. Depois da liberação, você acompanha cada etapa da impressão.</p>
+      <p class="muted small">O código também ficou salvo neste aparelho: ao voltar ao site, o atalho de acompanhamento aparece aqui embaixo e na seção “Acompanhar encomenda”.</p>
       <p class="muted small"><strong>Pra avisar a loja agora</strong>, toque no botão abaixo e envie a mensagem já preenchida no WhatsApp:</p>
       <div class="actions">
+        <button type="button" id="checkout-copiar-codigo" class="btn btn-secondary btn-block">📋 Copiar código</button>
         <a id="checkout-whatsapp" class="btn btn-whatsapp btn-block" href="#" target="_blank" rel="noopener noreferrer">💬 Avisar a loja no WhatsApp</a>
         <button type="button" id="checkout-acompanhar" class="btn btn-secondary btn-block">Acompanhar meu pedido</button>
         <button type="button" id="checkout-fechar" class="btn btn-ghost btn-block">Fechar</button>
@@ -297,6 +306,7 @@
           <label class="field"><span>Código da encomenda</span><input type="text" id="status-codigo" maxlength="30" placeholder="Ex: N3D-ABC123" autocomplete="off" /></label>
           <button type="submit" class="btn btn-primary">Consultar</button>
         </form>
+        <p id="ultimo-codigo-atalho" class="ultimo-codigo-atalho" hidden></p>
         <p id="status-resultado" class="status-resultado" role="status"></p>
       </section>
 
@@ -337,7 +347,7 @@
         <div class="faq-list">
           <details><summary>Qual é o prazo de produção?</summary><p class="muted">O prazo estimado é de 3 a 7 dias úteis, conforme o volume, a fila de impressão e a personalização. O prazo da sua peça é confirmado no WhatsApp antes do pagamento.</p></details>
           <details><summary>Posso personalizar cor, tamanho ou nome?</summary><p class="muted">Pode. Ao adicionar a peça ao carrinho, você informa cor, tamanho e nome ou texto. Se alguma opção mudar o preço, avisamos no orçamento antes de produzir.</p></details>
-          <details><summary>Quais são as formas de pagamento?</summary><p class="muted">Pix, cartão ou dinheiro na retirada. Ao solicitar pelo site você informa a forma escolhida; o pagamento em si é combinado com a loja, não é feito aqui no site.</p></details>
+          <details><summary>Quais são as formas de pagamento?</summary><p class="muted">Pix, cartão de crédito, cartão de débito ou dinheiro na retirada. Ao solicitar pelo site você informa a forma escolhida; o pagamento em si é combinado com a loja, não é feito aqui no site.</p></details>
           <details><summary>Vocês entregam?</summary><p class="muted">Sim: retirada em João Pessoa - PB ou envio. O valor e o prazo da entrega são combinados no WhatsApp conforme o endereço.</p></details>
           <details><summary>E se a peça vier com defeito?</summary><p class="muted">Fala com a gente no WhatsApp assim que receber, com foto da peça, que resolvemos: reparo, troca ou reembolso conforme o caso.</p></details>
           <details><summary>Vocês fazem uma ideia que não está no catálogo?</summary><p class="muted">Fazemos peças sob medida. Manda sua ideia, foto ou referência no WhatsApp ou no Direct do @onucleo_3d que avaliamos e passamos o orçamento.</p></details>

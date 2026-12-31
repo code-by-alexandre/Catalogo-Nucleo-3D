@@ -166,13 +166,36 @@ const DEFAULT_CONFIG = {
   avisoData: "",
 };
 
+// Carrinho salvo no aparelho: leitura protegida. Se estiver corrompido ou
+// fora do formato, começa vazio em vez de travar o site inteiro.
+function carregarCarrinhoSalvo() {
+  try {
+    const bruto = JSON.parse(localStorage.getItem("nucleo3d_cart") || "[]");
+    if (!Array.isArray(bruto)) return [];
+    return bruto
+      .filter((i) => i && typeof i === "object" && (i.id || i.chave) && Number.isFinite(Number(i.preco)))
+      .map((i) => ({
+        chave: String(i.chave || i.id),
+        id: String(i.id || ""),
+        nome: String(i.nome || "Peça 3D").slice(0, 120),
+        preco: Math.max(0, Number(i.preco) || 0),
+        qtd: Math.max(1, Math.min(999, Math.floor(Number(i.qtd)) || 1)),
+        opcoes: i.opcoes && typeof i.opcoes === "object"
+          ? { cor: String(i.opcoes.cor || ""), tamanho: String(i.opcoes.tamanho || ""), texto: String(i.opcoes.texto || ""), obs: String(i.opcoes.obs || "") }
+          : null,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 const state = {
   user: null,
   vendas: [],
   catalogo: [],
   estoque: [],
   config: { ...DEFAULT_CONFIG },
-  cart: JSON.parse(localStorage.getItem("nucleo3d_cart") || "[]"),
+  cart: carregarCarrinhoSalvo(),
   unsubs: [],
   publicUnsub: null,
   editingSaleId: null,
@@ -191,6 +214,26 @@ function totalGeralVendasCatalogo() {
   return Math.max(state.metricsDocSales, somaItens);
 }
 
+// Se o preço/nome mudou desde que o item entrou no carrinho, atualiza
+// pelo catálogo atual (produto que saiu do catálogo fica como estava;
+// a ADM confere divergências antes de liberar).
+function sincronizarCarrinhoComCatalogo() {
+  if (!state.cart.length || !state.catalogo.length) return;
+  let mudou = false;
+  state.cart = state.cart.map((i) => {
+    const prod = state.catalogo.find((p) => p.id === i.id);
+    if (!prod) return i;
+    const preco = num(prod.precoSugerido);
+    const nome = String(prod.nome || i.nome);
+    if (preco !== i.preco || nome !== i.nome) mudou = true;
+    return { ...i, preco, nome };
+  });
+  if (mudou) {
+    try { localStorage.setItem("nucleo3d_cart", JSON.stringify(state.cart)); } catch {}
+    renderCart();
+  }
+}
+
 function startPublicListeners() {
   if (state.publicUnsub) state.publicUnsub();
 
@@ -202,6 +245,7 @@ function startPublicListeners() {
         .map((d) => ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id }))
         .filter((p) => p.publico !== false)
         .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      sincronizarCarrinhoComCatalogo();
       renderCategoryTabs();
       renderCatalogo();
       renderProductSelect();
@@ -264,12 +308,20 @@ async function trackVisitOncePerSession() {
   } catch {}
 }
 
+// Feriados nacionais de data fixa (mês-dia). Móveis (Carnaval, Páscoa,
+// Corpus Christi) e recessos da loja não entram: por isso é estimativa.
+const FERIADOS_FIXOS = new Set(["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"]);
+function ehDiaUtil(d) {
+  if (d.getDay() === 0 || d.getDay() === 6) return false;
+  const chave = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return !FERIADOS_FIXOS.has(chave);
+}
 function somarDiasUteis(base, dias) {
   const d = new Date(base);
   let restam = dias;
   while (restam > 0) {
     d.setDate(d.getDate() + 1);
-    if (d.getDay() !== 0 && d.getDay() !== 6) restam -= 1;
+    if (ehDiaUtil(d)) restam -= 1;
   }
   return d;
 }
@@ -287,7 +339,7 @@ function applyStoreInfo() {
     const min = Math.max(1, nums[0] || 3);
     const max = Math.max(min, nums[1] || min);
     const hoje = new Date();
-    agenda.textContent = `🟢 Agenda aberta · encomendas de hoje ficam prontas entre ${fmtDiaMes(somarDiasUteis(hoje, min))} e ${fmtDiaMes(somarDiasUteis(hoje, max))}`;
+    agenda.textContent = `🟢 Agenda aberta · estimativa inicial: encomendas de hoje ficam prontas entre ${fmtDiaMes(somarDiasUteis(hoje, min))} e ${fmtDiaMes(somarDiasUteis(hoje, max))} (sem contar feriados móveis e a fila; confirmamos no WhatsApp)`;
   }
   // Aviso sazonal configurável na Área ADM (padrão: desligado)
   const aviso = $("aviso-sazonal");
@@ -624,7 +676,7 @@ $("cart-items")?.addEventListener("click", (e) => {
 // envia. Grava em pedidos_solicitacoes (status aguardando_liberacao) e cria
 // o código público em encomendas_status (só código, peça e prazo — sem dados
 // pessoais). A venda só nasce quando o ADM libera, na aba Solicitações.
-const PAGAMENTO_LABEL = { pix: "Pix", cartao: "Cartão", dinheiro_retirada: "Dinheiro na retirada" };
+const PAGAMENTO_LABEL = { pix: "Pix", cartao_credito: "Cartão de crédito", cartao_debito: "Cartão de débito", dinheiro_retirada: "Dinheiro na retirada", cartao: "Cartão" }; // "cartao" = pedidos antigos da v7
 const ENTREGA_LABEL = { retirada: "Retirada em João Pessoa - PB", entrega: "Entrega / envio (combinar)" };
 const SOLICITACAO_LABEL = { aguardando_liberacao: "⏳ Aguardando liberação", liberada: "✅ Liberada", recusada: "🚫 Recusada" };
 const ACOMPANHAMENTO_LABEL = { recebido: "Pedido recebido", fila: "Na fila", imprimindo: "Em impressão", pronto: "Pronto", entregue: "Entregue" };
@@ -661,7 +713,38 @@ function validarCheckout({ nome, whatsapp, pagamento, entrega }) {
   return "";
 }
 
-let ultimoCodigoPedido = "";
+const ULTIMO_CODIGO_KEY = "nucleo3d_ultimo_codigo";
+let ultimoCodigoPedido = (() => {
+  try { return localStorage.getItem(ULTIMO_CODIGO_KEY) || ""; } catch { return ""; }
+})();
+function salvarUltimoCodigo(codigo) {
+  ultimoCodigoPedido = codigo;
+  try { localStorage.setItem(ULTIMO_CODIGO_KEY, codigo); } catch {}
+  mostrarAtalhoUltimoCodigo();
+}
+function mostrarAtalhoUltimoCodigo() {
+  const atalho = $("ultimo-codigo-atalho");
+  if (!atalho) return;
+  if (!ultimoCodigoPedido) { atalho.hidden = true; atalho.innerHTML = ""; return; }
+  atalho.hidden = false;
+  atalho.innerHTML = `<span>Seu último pedido neste aparelho: <strong>${esc(ultimoCodigoPedido)}</strong></span>
+    <button type="button" class="btn btn-secondary btn-sm" id="ultimo-codigo-consultar">Consultar agora</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="ultimo-codigo-copiar">📋 Copiar</button>`;
+  $("ultimo-codigo-consultar")?.addEventListener("click", () => {
+    if ($("status-codigo")) $("status-codigo").value = ultimoCodigoPedido;
+    $("status-form")?.requestSubmit();
+  });
+  $("ultimo-codigo-copiar")?.addEventListener("click", () => copiarCodigo(ultimoCodigoPedido));
+}
+async function copiarCodigo(codigo) {
+  if (!codigo) return;
+  try {
+    await navigator.clipboard.writeText(codigo);
+    toast(`Código ${codigo} copiado!`);
+  } catch {
+    window.prompt("Copie seu código de acompanhamento:", codigo);
+  }
+}
 function abrirCheckout() {
   if (!state.cart.length) return toast("Seu carrinho está vazio.", true);
   const modal = $("checkout-modal");
@@ -684,6 +767,8 @@ $("checkout-cancelar")?.addEventListener("click", () => {
   $("cart-drawer").hidden = false;
 });
 $("checkout-fechar")?.addEventListener("click", () => $("checkout-modal")?.close());
+$("checkout-copiar-codigo")?.addEventListener("click", () => copiarCodigo(ultimoCodigoPedido));
+mostrarAtalhoUltimoCodigo();
 $("checkout-acompanhar")?.addEventListener("click", () => {
   $("checkout-modal")?.close();
   if ($("status-codigo")) $("status-codigo").value = ultimoCodigoPedido;
@@ -753,7 +838,7 @@ $("checkout-form")?.addEventListener("submit", async (e) => {
     }
     if (!codigo) throw new Error("Não consegui gerar um código agora. Tente de novo.");
 
-    ultimoCodigoPedido = codigo;
+    salvarUltimoCodigo(codigo);
     const linhasWhats = [
       `Olá! Acabei de solicitar um pedido pelo site da *${state.config.nome || "Núcleo 3D"}*.`,
       `• Código: *${codigo}*`,
@@ -783,6 +868,31 @@ $("checkout-form")?.addEventListener("submit", async (e) => {
 });
 
 // ---------- ADM: solicitações, liberação e acompanhamento ----------
+// Confere a solicitação contra o catálogo ATUAL e lista divergências
+// (preço diferente, produto fora do catálogo, total que não fecha).
+// É só aviso visual pra conferir antes de liberar — não bloqueia.
+function divergenciasSolicitacao(sol) {
+  const avisos = [];
+  const itens = Array.isArray(sol.itens) ? sol.itens : [];
+  let subtotalRecalculado = 0;
+  for (const i of itens) {
+    const qtd = Math.max(1, Math.floor(num(i.quantidade)) || 1);
+    subtotalRecalculado += qtd * num(i.precoUnitario);
+    const prod = state.catalogo.find((p) => p.id === i.produtoId);
+    if (!prod) {
+      avisos.push(`“${i.nome}” não está mais no catálogo atual.`);
+    } else if (Math.abs(num(prod.precoSugerido) - num(i.precoUnitario)) > 0.005) {
+      avisos.push(`“${i.nome}”: pedido a ${fmtMoney(i.precoUnitario)}, catálogo atual ${fmtMoney(prod.precoSugerido)}.`);
+    }
+  }
+  if (Math.abs(round2(subtotalRecalculado) - num(sol.subtotal)) > 0.01) {
+    avisos.push(`Subtotal gravado ${fmtMoney(sol.subtotal)} não fecha com os itens (${fmtMoney(subtotalRecalculado)}).`);
+  }
+  if (Math.abs(round2(num(sol.subtotal) - num(sol.desconto)) - num(sol.total)) > 0.01) {
+    avisos.push(`Total gravado ${fmtMoney(sol.total)} não é subtotal − desconto (${fmtMoney(num(sol.subtotal) - num(sol.desconto))}).`);
+  }
+  return avisos;
+}
 function renderSolicitacoes() {
   const lista = $("solicitacoes-lista");
   if (!lista) return;
@@ -842,6 +952,9 @@ function renderSolicitacoes() {
         </p>
         ${s.observacoes ? `<p class="muted small">Obs.: ${esc(s.observacoes)}</p>` : ""}
         <p>Total: <strong>${fmtMoney(s.total)}</strong></p>
+        ${s.status === "aguardando_liberacao" && divergenciasSolicitacao(s).length
+          ? `<div class="divergencia-aviso" role="alert">⚠️ <strong>Confira antes de liberar:</strong><ul>${divergenciasSolicitacao(s).map((a) => `<li>${esc(a)}</li>`).join("")}</ul></div>`
+          : ""}
         ${acoes}
       </article>`;
   }).join("");
@@ -945,7 +1058,9 @@ $("solicitacoes-lista")?.addEventListener("click", async (e) => {
   if (!sol) return;
   try {
     if (liberarId) {
-      if (!window.confirm(`Liberar o pedido ${sol.codigo} de ${sol.clienteNome || "cliente"} (${fmtMoney(sol.total)})? A venda é criada automaticamente e o acompanhamento do cliente é aberto.`)) return;
+      const divergencias = divergenciasSolicitacao(sol);
+      const avisoDiv = divergencias.length ? `\n\n⚠️ Divergências com o catálogo atual:\n- ${divergencias.join("\n- ")}\n` : "";
+      if (!window.confirm(`Liberar o pedido ${sol.codigo} de ${sol.clienteNome || "cliente"} (${fmtMoney(sol.total)})?${avisoDiv}\nA venda é criada automaticamente e o acompanhamento do cliente é aberto.`)) return;
       await liberarSolicitacao(sol);
     }
     if (recusarId) {
@@ -1117,6 +1232,11 @@ function renderCampeoes() {
         .slice(0, 4)
     : [];
   secao.hidden = top.length === 0;
+  if (top.length && !renderCampeoes.rolouParaCampeoes
+      && (new URLSearchParams(window.location.search).get("campeoes") === "1" || window.location.hash === "#campeoes")) {
+    renderCampeoes.rolouParaCampeoes = true;
+    setTimeout(() => secao.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+  }
   if (!top.length) {
     grid.innerHTML = "";
     return;
@@ -1187,12 +1307,18 @@ function renderCatalogo() {
     return;
   }
   const busca = semAcento(($("cat-busca")?.value || "").trim());
+  // Palavras em qualquer ordem ("jesus mini" acha "Mini Jesus");
+  // grupos separados por "|" são alternativas (kits por ocasião).
+  const gruposBusca = busca.split("|").map((g) => g.trim().split(/\s+/).filter(Boolean)).filter((g) => g.length);
   const ordem = $("cat-ordem")?.value || "recentes";
 
   let lista = state.catalogo.filter((p) => {
     const cat = String(p.categoria || p.material || "Geral").trim();
     if (state.activeCategory !== "TODAS" && cat !== state.activeCategory) return false;
-    if (busca && !semAcento(`${p.nome} ${cat} ${p.material} ${p.descricao}`).includes(busca)) return false;
+    if (gruposBusca.length) {
+      const texto = semAcento(`${p.nome} ${cat} ${p.material} ${p.descricao}`);
+      if (!gruposBusca.some((termos) => termos.every((t) => texto.includes(t)))) return false;
+    }
     return true;
   });
 
